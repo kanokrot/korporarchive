@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ฝึกข้อสอบ ก.พ. ภาค ก. ด้านระเบียบบริหารและจริยธรรม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app"></main>
+<dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-status" aria-describedby="feedback-title">
+  <div class="feedback-head">
+    <div class="feedback-result"><span class="feedback-mark" id="feedback-mark" aria-hidden="true"></span><p class="feedback-status" id="feedback-status"></p></div>
+    <button class="icon-button" id="feedback-close" type="button" aria-label="ปิดเฉลย">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="feedback-copy-block">
+    <h2 id="feedback-title"></h2>
+  </div>
+  <div class="feedback-actions"><button class="btn primary" id="feedback-next" type="button"></button></div>
+</dialog>
+<script src="questions.js"></script>
+<script>
+const BANK=window.QUIZ_QUESTIONS;
+const D=[...BANK.admin,...BANK.ethics];
+const byId=new Map();
+D.forEach(question=>{
+  const id=question[6];
+  if(byId.has(id))console.error(`Duplicate question id: ${id}`);
+  byId.set(id,question);
+});
+const T=id=>id.startsWith("adm-")?"ระเบียบบริหารราชการแผ่นดิน":"จริยธรรมข้าราชการ";
+const $=document.getElementById("app");
+const sh=a=>{a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
+let S={};try{S=JSON.parse(localStorage.getItem("kpq")||"{}")}catch(e){}
+if(typeof S.best==="number")S.best={score:S.best,total:30};
+const save=()=>{try{localStorage.setItem("kpq",JSON.stringify(S))}catch(e){}};
+const DATA_VERSION=1;
+let needsSave=false;
+if(S.dataVersion!==DATA_VERSION){
+  for(const key of ["miss","saved"]){
+    const values=Array.isArray(S[key])?S[key]:[];
+    S[key]=values.map(value=>typeof value==="number"&&Number.isInteger(value)?D[value]?.[6]:value);
+  }
+  S.dataVersion=DATA_VERSION;
+  needsSave=true;
+}
+const validIds=new Set(byId.keys());
+for(const key of ["miss","saved"]){
+  const values=Array.isArray(S[key])?S[key]:[];
+  const clean=[...new Set(values.filter(id=>typeof id==="string"&&validIds.has(id)))];
+  if(!Array.isArray(S[key])||clean.length!==values.length||clean.some((id,index)=>id!==values[index]))needsSave=true;
+  S[key]=clean;
+}
+if(needsSave)save();
+let ids,pos,res,chosen,locked;
+
+const sessionModes=new Set(["all","a","b","miss","saved"]);
+function cleanSession(raw){
+  if(!raw||typeof raw!=="object"||!sessionModes.has(raw.mode)||!Array.isArray(raw.ids)||!raw.ids.length||!Array.isArray(raw.res)||!Array.isArray(raw.chosen)||raw.res.length!==raw.ids.length||raw.chosen.length!==raw.ids.length||!Number.isInteger(raw.pos))return null;
+  if(raw.ids.some(id=>typeof id!=="string")||raw.res.some(value=>value!==null&&typeof value!=="boolean")||raw.chosen.some(value=>value!==null&&(!Number.isInteger(value)||value<0||value>3)))return null;
+  if(raw.res.some((value,index)=>(value===null)!==(raw.chosen[index]===null)))return null;
+  const kept=raw.ids.map((id,index)=>({id,res:raw.res[index],chosen:raw.chosen[index],index})).filter(item=>byId.has(item.id));
+  if(!kept.length)return null;
+  const nextPos=kept.filter(item=>item.index<raw.pos).length;
+  return {mode:raw.mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos)};
+}
+if(Object.prototype.hasOwnProperty.call(S,"session")){
+  const clean=cleanSession(S.session);
+  if(clean){if(JSON.stringify(clean)!==JSON.stringify(S.session)){S.session=clean;save()}}
+  else{delete S.session;save()}
+}
+function persistSession(){
+  if(!ids?.length)return;
+  S.session={mode:S.cur,ids:[...ids],pos,res:[...res],chosen:[...chosen]};
+  save();
+}
+function resumeSession(){
+  const session=S.session;
+  if(!session)return;
+  ids=[...session.ids];pos=session.pos;res=[...session.res];chosen=[...session.chosen];
+  S.cur=session.mode;S.full=session.mode==="all";show();
+}
+function setPosition(next){pos=next;persistSession();show()}
+
+function home(){
+  $.classList.remove("quiz-mode");
+  $.classList.add("home-mode");
+  const m=(S.miss||[]).length;
+  const savedCount=(S.saved||[]).length;
+  const arrow=`<svg class="mode-arrow" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>`;
+  const flag=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4 3 4H5"/></svg>`;
+  const icons={
+    play:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-5"/><path d="M5 4v4h4"/><path d="M12 8v4l3 2"/></svg>`,
+    all:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+    admin:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>`,
+    ethics:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="m9 12 2 2 4-4"/></svg>`,
+    miss:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`,
+    saved:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4 3 4H5z"/></svg>`
+  };
+  const modeNames={all:"ฝึกครบทุกหมวด",a:"ระเบียบบริหารราชการแผ่นดิน",b:"จริยธรรมข้าราชการ",miss:"ทบทวนข้อที่เคยพลาด",saved:"ข้อที่บันทึกไว้"};
+  const preview=D[0];
+  $.innerHTML=`
+  <section class="home-hero" aria-labelledby="home-title">
+    <header class="hero">
+      <p class="kicker">ภาค ก. ระเบียบราชการและจริยธรรม</p>
+      <h1 id="home-title" tabindex="-1">ฝึกข้อสอบ ก.พ.</h1>
+      <p class="sub">ฝึกระเบียบบริหารราชการแผ่นดินและจริยธรรม แยกตามหมวด พร้อมทบทวนข้อผิดและข้อที่ปักธง</p>
+    </header>
+    <article class="question-preview" aria-label="ตัวอย่างข้อสอบ">
+      <div class="preview-head"><div><p class="preview-label">ตัวอย่างโจทย์</p><p class="preview-meta">ข้อ 1 จาก ${D.length}, ${T(preview[6])}</p></div><span class="preview-flag" aria-hidden="true">${flag}</span></div>
+      <h2 class="preview-question">${preview[0]}</h2>
+      <div class="preview-options">${preview.slice(1,5).map(option=>`<div class="preview-option">${option}</div>`).join("")}</div>
+    </article>
+  </section>
+  <section class="stats-grid" aria-label="ภาพรวมการฝึก">
+    <div class="stat-box stat-total"><p class="stat-label">คลังข้อสอบ</p><p class="stat-val">${D.length} ข้อ</p><p class="stat-sub">บริหารฯ ${BANK.admin.length} ข้อ, จริยธรรม ${BANK.ethics.length} ข้อ</p></div>
+    <div class="stat-box"><p class="stat-label">คะแนนสูงสุดในชุดรวม</p><p class="stat-val">${S.best?`${S.best.score} / ${S.best.total}`:"ยังไม่มีคะแนน"}</p><p class="stat-sub">${S.best?"คะแนนจากรอบที่ทำชุดรวมครบ":"จะแสดงหลังส่งคำตอบครบชุด"}</p></div>
+    <div class="stat-box"><p class="stat-label">รายการทบทวน</p><p class="stat-val">${m+savedCount} รายการ</p><p class="stat-sub">ข้อผิด ${m} ข้อ, ปักธง ${savedCount} ข้อ</p></div>
+  </section>
+  <section aria-labelledby="mode-title">
+    <div class="section-head"><h2 id="mode-title">จำลองสอบรวม</h2><p class="section-note">วัดผลครบทั้ง 2 หมวด</p></div>
+    <div class="modes">
+      ${S.session?`<button class="btn primary mode-card resume-session" id="resume-session"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.play}</span><span class="btn-copy">ทำต่อ ข้อ ${S.session.pos+1} จาก ${S.session.ids.length}<small>${modeNames[S.session.mode]} ตอบแล้ว ${S.session.res.filter(v=>v!==null).length} ข้อ</small></span></span>${arrow}</button>`:""}
+      <button class="btn${S.session?"":" primary"} mode-card" data-m="all"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.all}</span><span class="btn-copy">ฝึกครบทุกหมวด<small>${D.length} ข้อ จากทั้งระเบียบราชการและจริยธรรม</small></span></span>${arrow}</button>
+    </div>
+  </section>
+  <section class="mode-group" aria-labelledby="topic-title">
+    <div class="section-head"><h2 id="topic-title">เลือกฝึกตามหมวดวิชา</h2><p class="section-note">สุ่มลำดับข้อทุกครั้ง</p></div>
+    <div class="mode-grid">
+      <button class="btn mode-card" data-m="a"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.admin}</span><span class="btn-copy">ระเบียบบริหารฯ<small>${BANK.admin.length} ข้อ</small></span></span>${arrow}</button>
+      <button class="btn mode-card" data-m="b"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.ethics}</span><span class="btn-copy">จริยธรรมข้าราชการ<small>${BANK.ethics.length} ข้อ</small></span></span>${arrow}</button>
+    </div>
+  </section>
+  ${(m||savedCount)?`<section class="mode-group" aria-labelledby="review-mode-title">
+    <div class="section-head"><h2 id="review-mode-title">ทบทวนเฉพาะจุด</h2><p class="section-note">เก็บตกข้อที่ยังไม่แม่น</p></div>
+    <div class="mode-grid">
+      ${m?`<button class="btn mode-card review-miss" data-m="miss"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.miss}</span><span class="btn-copy">ทบทวนข้อที่เคยพลาด<small>เหลือ ${m} ข้อที่ต้องซ่อม</small></span></span>${arrow}</button>`:""}
+      ${savedCount?`<button class="btn mode-card" data-m="saved"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.saved}</span><span class="btn-copy">ข้อที่ปักธงบันทึกไว้<small>มี ${savedCount} ข้อ</small></span></span>${arrow}</button>`:""}
+    </div>
+  </section>`:""}`;
+  $.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>start(b.dataset.m));
+  document.getElementById("resume-session")?.addEventListener("click",resumeSession);
+}
+function start(m){
+  if(S.session&&!confirm("\u0e21\u0e35\u0e23\u0e2d\u0e1a\u0e17\u0e35\u0e48\u0e17\u0e33\u0e04\u0e49\u0e32\u0e07\u0e44\u0e27\u0e49 \u0e15\u0e49\u0e2d\u0e07\u0e01\u0e32\u0e23\u0e17\u0e34\u0e49\u0e07\u0e23\u0e2d\u0e1a\u0e40\u0e14\u0e34\u0e21\u0e41\u0e25\u0e49\u0e27\u0e40\u0e23\u0e34\u0e48\u0e21\u0e0a\u0e38\u0e14\u0e43\u0e2b\u0e21\u0e48\u0e2b\u0e23\u0e37\u0e2d\u0e44\u0e21\u0e48?"))return;
+  const set={all:D.map(question=>question[6]),a:BANK.admin.map(question=>question[6]),b:BANK.ethics.map(question=>question[6]),miss:S.miss||[],saved:S.saved||[]}[m];
+  ids=m==="all"?set:sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);S.full=m==="all";S.cur=m;persistSession();show();
+}
+function show(){
+  const id=ids[pos],d=byId.get(id),opts=sh([0,1,2,3]),marked=(S.saved||[]).includes(id),answered=res[pos]!==null;
+  locked=answered;
+  $.classList.remove("home-mode");
+  $.classList.add("quiz-mode");
+  const answeredCount=res.filter(value=>value!==null).length;
+  $.innerHTML=`<div class="quiz-layout"><div class="quiz-main">
+  <section class="quiz-top" aria-label="ความคืบหน้าการทำแบบฝึก"><div class="meta"><span>ข้อ ${pos+1} จาก ${ids.length}</span><span>${T(id)}</span></div><progress class="progress" max="${ids.length}" value="${answeredCount}" aria-label="ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ"><span class="sr-only">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</span></progress></section>
+  <section class="question-card" aria-labelledby="question"><div class="question-tools"><button class="bookmark-button" id="toggle-bookmark" type="button" aria-label="${marked?"เอาธงออก":"ปักธงข้อนี้"}" title="${marked?"เอาธงออก":"ปักธงข้อนี้"}" aria-pressed="${marked}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="flag-pole" d="M5 21V4"/><path class="flag-cloth" d="M5 4h14l-3 4 3 4H5z"/></svg></button></div><h1 class="q" id="question" tabindex="-1">${d[0]}</h1>
+  <div id="o" role="group" aria-label="ตัวเลือกคำตอบ">${opts.map(k=>`<button class="opt${answered&&k===0?" ok":""}${answered&&k===chosen[pos]&&k!==0?" no":""}" data-k="${k}"${answered?" disabled":""}>${d[1+k]}</button>`).join("")}</div>
+  <div id="f">${answered?`<div class="answer-summary"><span>${res[pos]?"ตอบถูก":"คำตอบยังไม่ถูก"}</span><button class="btn" id="reopen-feedback" type="button">เปิดคำอธิบาย</button></div>`:""}</div></section>
+  </div><aside class="question-nav" aria-label="แผงเลือกข้อ"><div class="question-nav-head"><h2>ข้อสอบชุดนี้</h2><p id="answered-count">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</p></div>
+  <div class="question-grid" id="question-grid"></div>
+  <div class="question-legend"><span><i class="legend-current" aria-hidden="true"></i>ข้อปัจจุบัน</span><span><svg class="legend-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>ตอบแล้ว</span><span><svg class="legend-flag" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 14V2m0 1h8l-2 3 2 3H4"/></svg>ปักธงไว้</span></div>
+  <button class="btn primary finish-quiz" id="finish-quiz" type="button">ส่งคำตอบ</button><button class="btn home-quiz" id="home-quiz" type="button">กลับหน้าแรก</button></aside></div>`;
+  document.getElementById("question").focus();
+  const bookmark=document.getElementById("toggle-bookmark");
+  bookmark.onclick=()=>{
+    const saved=new Set(S.saved||[]);
+    if(saved.has(id))saved.delete(id);else saved.add(id);
+    S.saved=[...saved].sort();
+    save();
+    const active=saved.has(id);
+    bookmark.setAttribute("aria-pressed",String(active));
+    bookmark.setAttribute("aria-label",active?"เอาธงออก":"ปักธงข้อนี้");
+    bookmark.title=active?"เอาธงออก":"ปักธงข้อนี้";
+    updateQuestionNav();
+  };
+  document.querySelectorAll(".opt:not(:disabled)").forEach(b=>b.onclick=()=>pick(b,id));
+  document.getElementById("finish-quiz").onclick=finishQuiz;
+  document.getElementById("home-quiz").onclick=()=>{home();document.querySelector(".hero h1").focus()};
+  if(answered)document.getElementById("reopen-feedback").onclick=()=>openFeedback(Boolean(res[pos]),id,pos===ids.length-1);
+  updateQuestionNav();
+}
+function updateQuestionNav(){
+  const grid=document.getElementById("question-grid");
+  if(!grid)return;
+  const saved=new Set(S.saved||[]);
+  grid.innerHTML=ids.map((id,index)=>{
+    const answered=res[index]!==null,flagged=saved.has(id),state=[answered?"ตอบแล้ว":"ยังไม่ตอบ",flagged?"ปักธงไว้":""].filter(Boolean).join(" ");
+    return `<button class="question-number${answered?" is-answered":""}${flagged?" is-flagged":""}" type="button" data-go="${index}"${index===pos?' aria-current="step"':""} aria-label="ข้อ ${index+1}${state?`, ${state}`:""}">${index+1}${answered?'<svg class="number-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>':""}${flagged?'<svg class="number-flag" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 14V2m0 1h8l-2 3 2 3H4"/></svg>':""}</button>`;
+  }).join("");
+  const answeredCount=res.filter(value=>value!==null).length;
+  document.getElementById("answered-count").textContent=`ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ`;
+  const progress=document.querySelector(".progress");
+  progress.value=answeredCount;
+  progress.setAttribute("aria-label",`ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ`);
+  progress.querySelector(".sr-only").textContent=`ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ`;
+  grid.querySelectorAll("[data-go]").forEach(button=>button.onclick=()=>setPosition(Number(button.dataset.go)));
+}
+const feedbackDialog=document.getElementById("feedback-dialog");
+const feedbackNext=document.getElementById("feedback-next");
+document.getElementById("feedback-close").onclick=()=>feedbackDialog.close("dismiss");
+feedbackDialog.addEventListener("click",e=>{if(e.target===feedbackDialog)feedbackDialog.close("dismiss")});
+feedbackDialog.addEventListener("close",()=>{
+  if(feedbackDialog.returnValue!=="next")document.getElementById("reopen-feedback")?.focus();
+});
+feedbackNext.onclick=()=>{
+  const last=feedbackDialog.dataset.last==="true";
+  feedbackDialog.close("next");
+  if(last)finishQuiz();
+  else setPosition(pos+1);
+};
+function openFeedback(right,id,last){
+  const mark=document.getElementById("feedback-mark");
+  mark.className=`feedback-mark ${right?"is-correct":"is-incorrect"}`;
+  mark.innerHTML=right
+    ?`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 10 4 4 8-9"/></svg>`
+    :`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 5 10 10m0-10L5 15"/></svg>`;
+  document.getElementById("feedback-status").textContent=right?"ตอบถูก":"ยังไม่ถูก";
+  document.getElementById("feedback-title").textContent=byId.get(id)[5];
+  feedbackNext.textContent=last?"ดูผลคะแนน":"ข้อต่อไป";
+  feedbackDialog.dataset.last=String(last);
+  feedbackDialog.returnValue="";
+  feedbackDialog.showModal();
+  feedbackNext.focus();
+}
+function finishQuiz(){
+  const unanswered=res.filter(value=>value===null).length;
+  if(unanswered&&!confirm(`ยังมีข้อที่ไม่ได้ตอบ ${unanswered} ข้อ ต้องการส่งคำตอบตอนนี้ไหม?`))return;
+  done();
+}
+function pick(b,id){
+  if(locked)return;locked=true;
+  const right=b.dataset.k==="0";res[pos]=right;chosen[pos]=Number(b.dataset.k);
+  updateQuestionNav();
+  $.querySelectorAll(".opt").forEach(o=>{o.disabled=true;if(o.dataset.k==="0")o.classList.add("ok")});
+  if(!right)b.classList.add("no");
+  persistSession();
+  const last=pos===ids.length-1;
+  document.getElementById("f").innerHTML=`<div class="answer-summary"><span>${right?"ตอบถูก":"คำตอบยังไม่ถูก"}</span>
+  <button class="btn" id="reopen-feedback" type="button">เปิดคำอธิบาย</button>
+  <button class="btn primary next" id="continue-feedback" type="button">${last?"ดูผลคะแนน":"ข้อต่อไป"}</button></div>`;
+  document.getElementById("reopen-feedback").onclick=()=>openFeedback(right,id,last);
+  document.getElementById("continue-feedback").onclick=()=>{last?finishQuiz():setPosition(pos+1)};
+  openFeedback(right,id,last);
+}
+function done(){
+  $.classList.remove("quiz-mode");
+  delete S.session;
+  const score=res.filter(Boolean).length,bad=ids.filter((_,k)=>!res[k]);
+  if(S.cur==="miss"){S.miss=(S.miss||[]).filter(id=>bad.includes(id))}
+  else if(S.cur==="all"){
+    S.miss=bad;
+    if(S.best==null||score/ids.length>S.best.score/S.best.total)S.best={score,total:ids.length};
+  }
+  else{const keep=(S.miss||[]).filter(id=>!ids.includes(id));S.miss=[...keep,...bad]}
+  save();
+  $.innerHTML=`<header class="result-head"><p class="kicker">สรุปคะแนน</p><h1 id="result-title" tabindex="-1">ผลการฝึก</h1></header>
+  <section class="score-card" aria-label="คะแนนรอบนี้"><p class="section-note">คะแนนรอบนี้</p><div class="score">${score}<span class="score-total"> / ${ids.length}</span></div>
+  <p class="result-msg" role="status">${bad.length?`ตอบถูก ${score} จาก ${ids.length} ข้อ`:"ตอบถูกครบทุกข้อ"}</p></section>
+  ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id);return `<article class="miss"><b>${question[0]}</b><span>คำตอบ: ${question[1]}</span><small>${question[5]}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
+  <div class="result-actions">${bad.length?`<button class="btn primary" data-m="miss">ทบทวน ${bad.length} ข้อที่พลาด</button>`:""}
+  <button class="btn" data-m="${S.cur==="miss"?"all":S.cur}">ทำชุดนี้ใหม่</button>
+  <button class="btn" id="h">กลับหน้าแรก</button></div>`;
+  $.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>start(b.dataset.m));
+  document.getElementById("result-title").focus();
+  document.getElementById("h").onclick=()=>{home();document.querySelector(".hero h1").focus()};
+}
+home();
+</script>
+</body>
+</html>
