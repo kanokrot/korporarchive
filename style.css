@@ -17,6 +17,9 @@
   --bad:#973f36;
   --bad-soft:#f3e9e6;
   --scrim:rgba(31,27,22,.44);
+  --exam-analysis:#2f6784;
+  --exam-english:#806333;
+  --exam-civil:#4d6b54;
 }
 @media(prefers-color-scheme:dark){
   :root{
@@ -37,6 +40,9 @@
     --bad:#f0a29a;
     --bad-soft:#3a2522;
     --scrim:rgba(0,0,0,.62);
+    --exam-analysis:#8fb9cc;
+    --exam-english:#d0ae72;
+    --exam-civil:#9fc4a2;
   }
 }
 *{box-sizing:border-box;margin:0}
@@ -224,4 +230,68 @@ main.home-mode{max-width:1120px}
   .mode-grid{grid-template-columns:1fr}
   .question-preview{padding:20px}
   .preview-question{font-size:20px}
+}
+
+/* Exam map dialog */
+.exam-map-trigger{display:flex;width:100%;min-height:56px;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px;padding:12px 20px;font-weight:600;text-align:left}
+.exam-map-trigger .section-note{font-weight:400}
+.exam-map-dialog{width:min(720px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink)}
+.exam-map-dialog::backdrop{background:var(--scrim)}
+.exam-map-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.exam-map-head h2{font-size:20px}
+.exam-map-body{display:grid;gap:16px;padding:8px 24px 24px}
+.score-summary{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.score-summary-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.score-summary-heading h3{font-size:15px;font-weight:500}
+.score-summary-heading strong{font-size:18px;font-variant-numeric:tabular-nums}
+.score-bar{display:flex;height:12px;overflow:hidden;border-radius:6px;background:var(--line)}
+.score-segment.score-analysis{flex:2;background:var(--exam-analysis)}
+.score-segment.score-english{flex:1;background:var(--exam-english)}
+.score-segment.score-civil{flex:1;background:var(--exam-civil)}
+.score-legend{display:flex;flex-wrap:wrap;gap:8px 16px;color:var(--secondary);font-size:13px;line-height:20px}
+.score-legend>span{display:inline-flex;align-items:center;gap:6px}
+.score-legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.legend-dot{width:8px;height:8px;border-radius:50%}
+.legend-dot.score-analysis{background:var(--exam-analysis)}
+.legend-dot.score-english{background:var(--exam-english)}
+.legend-dot.score-civil{background:var(--exam-civil)}
+.exam-subject{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-inline-start:4px solid var(--subject-accent);border-radius:12px;background:var(--surface)}
+.subject-analysis{--subject-accent:var(--exam-analysis)}
+.subject-english{--subject-accent:var(--exam-english)}
+.subject-civil{--subject-accent:var(--exam-civil)}
+.subject-heading{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;align-items:center;gap:8px 10px}
+.subject-icon{display:grid;width:20px;height:20px;place-items:center;color:var(--subject-accent)}
+.subject-heading h3{font-size:16px;font-weight:600;line-height:1.4}
+.subject-score{color:var(--secondary);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.coverage-badge{display:inline-flex;align-items:center;min-height:28px;padding:4px 10px;border-radius:14px;background:var(--raised);color:var(--secondary);font-size:13px;font-weight:500;line-height:20px;white-space:nowrap}
+.coverage-badge.is-partial{background:var(--good-soft);color:var(--good)}
+.topic-chips{display:flex;flex-wrap:wrap;gap:8px}
+.topic-chips span{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--secondary);font-size:14px;line-height:22px}
+.subject-note{color:var(--secondary);font-size:13px;line-height:20px}
+.subject-practice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.practice-link{display:flex;min-width:0;min-height:44px;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:14px;text-align:left}
+.practice-link>span{display:flex;min-width:0;align-items:center;gap:8px}
+.practice-link svg{flex:0 0 18px;color:var(--subject-accent)}
+.practice-link>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.practice-link small{flex:0 0 auto;color:var(--secondary);font-size:12px;font-variant-numeric:tabular-nums}
+.practice-link:hover{border-color:var(--subject-accent);background:var(--raised)}
+.practice-link:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pass-criteria{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.pass-criteria h3{font-size:16px;font-weight:600}
+.pass-criteria-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pass-criteria-list>span{display:grid;align-content:start;gap:2px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--secondary);font-size:13px;line-height:18px}
+.pass-criteria-list b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+.pass-criteria-list small{color:var(--muted);font-size:12px}
+.pass-criteria>a{color:var(--accent);font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.pass-criteria>a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:480px){
+  .exam-map-trigger{align-items:flex-start;flex-direction:column;gap:4px;margin-bottom:24px;padding:12px 16px}
+  .exam-map-head{padding:16px}
+  .exam-map-body{padding:8px 16px 20px}
+  .score-summary,.exam-subject,.pass-criteria{padding:12px}
+  .subject-heading{grid-template-columns:20px minmax(0,1fr) auto}
+  .subject-score{grid-column:2;grid-row:2}
+  .coverage-badge{grid-column:3;grid-row:2;justify-self:end}
+  .subject-practice{grid-template-columns:1fr}
+  .pass-criteria-list{grid-template-columns:1fr}
 }

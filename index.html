@@ -135,6 +135,9 @@ function home(){
     all:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
     admin:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>`,
     ethics:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="m9 12 2 2 4-4"/></svg>`,
+    analysis:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></svg>`,
+    english:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v12H9l-5 3zM8 9h8M8 13h5"/></svg>`,
+    civil:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6M8 9h.01M16 9h.01"/></svg>`,
     miss:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`,
     saved:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4 3 4H5z"/></svg>`
   };
@@ -145,6 +148,8 @@ function home(){
     return groups;
   },new Map())];
   const categoryStats=activeCategories.map(category=>`${category.short} ${category.questions.length} ข้อ`).join(", ");
+  const adminCategory=categoryByMode.get("admin");
+  const ethicsCategory=categoryByMode.get("ethics");
   const preview=D[0];
   $.innerHTML=`
   <section class="home-hero" aria-labelledby="home-title">
@@ -164,6 +169,49 @@ function home(){
     <div class="stat-box"><p class="stat-label">คะแนนสูงสุดในชุดรวม</p><p class="stat-val">${S.best?`${S.best.score} / ${S.best.total}`:"ยังไม่มีคะแนน"}</p><p class="stat-sub">${S.best?"คะแนนจากรอบที่ทำชุดรวมครบ":"จะแสดงหลังส่งคำตอบครบชุด"}</p></div>
     <div class="stat-box"><p class="stat-label">รายการทบทวน</p><p class="stat-val">${m+savedCount} รายการ</p><p class="stat-sub">ข้อผิด ${m} ข้อ, ปักธง ${savedCount} ข้อ</p></div>
   </section>
+  <button class="btn exam-map-trigger" id="open-exam-map" type="button">ภาค ก. ออกอะไรบ้าง <span class="section-note">ตามประกาศ ก.พ. ปี 2569</span></button>
+  <dialog class="exam-map-dialog" id="exam-map-dialog" aria-labelledby="exam-map-title">
+    <div class="exam-map-head">
+      <div>
+        <h2 id="exam-map-title">ภาค ก. ออกอะไรบ้าง</h2>
+        <p class="section-note">ตามประกาศ ก.พ. ปี 2569</p>
+      </div>
+      <button class="icon-button" id="exam-map-close" type="button" aria-label="ปิดรายละเอียดภาค ก.">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="exam-map-body">
+      <section class="score-summary" aria-label="สัดส่วนคะแนนรวม 200 คะแนน">
+        <div class="score-summary-heading"><h3>คะแนนรวม</h3><strong>200 คะแนน</strong></div>
+        <div class="score-bar" role="img" aria-label="คิดวิเคราะห์ 100 คะแนน, ภาษาอังกฤษ 50 คะแนน, ความรู้ข้าราชการที่ดี 50 คะแนน">
+          <span class="score-segment score-analysis"></span><span class="score-segment score-english"></span><span class="score-segment score-civil"></span>
+        </div>
+        <div class="score-legend"><span><i class="legend-dot score-analysis"></i>คิดวิเคราะห์ <b>100</b></span><span><i class="legend-dot score-english"></i>อังกฤษ <b>50</b></span><span><i class="legend-dot score-civil"></i>ความรู้ข้าราชการที่ดี <b>50</b></span></div>
+      </section>
+      <section class="exam-subject subject-analysis" aria-labelledby="subject-analysis-title">
+        <div class="subject-heading"><span class="subject-icon">${icons.analysis}</span><h3 id="subject-analysis-title">ความสามารถในการคิดวิเคราะห์</h3><strong class="subject-score">100 คะแนน</strong><span class="coverage-badge is-missing">ยังไม่มีในแอป</span></div>
+        <div class="topic-chips"><span>ภาษาไทยและการอ่าน</span><span>จับใจความและสรุปความ</span><span>ความสัมพันธ์และตรรกะ</span><span>คณิตศาสตร์พื้นฐาน</span><span>วิเคราะห์ข้อมูล</span></div>
+      </section>
+      <section class="exam-subject subject-english" aria-labelledby="subject-english-title">
+        <div class="subject-heading"><span class="subject-icon">${icons.english}</span><h3 id="subject-english-title">ภาษาอังกฤษ</h3><strong class="subject-score">50 คะแนน</strong><span class="coverage-badge is-missing">ยังไม่มีในแอป</span></div>
+        <div class="topic-chips"><span>การสื่อสาร</span><span>ศัพท์และสำนวน</span><span>โครงสร้างประโยค</span><span>การอ่าน</span><span>การเขียนเบื้องต้น</span></div>
+      </section>
+      <section class="exam-subject subject-civil" aria-labelledby="subject-civil-title">
+        <div class="subject-heading"><span class="subject-icon">${icons.civil}</span><h3 id="subject-civil-title">ความรู้และลักษณะการเป็นข้าราชการที่ดี</h3><strong class="subject-score">50 คะแนน</strong><span class="coverage-badge is-partial">มีบางส่วนในแอป</span></div>
+        <div class="topic-chips"><span>ระเบียบบริหารราชการแผ่นดิน</span><span>ธรรมาภิบาล</span><span>วิธีปฏิบัติราชการทางปกครอง</span><span>หน้าที่และความรับผิด</span><span>เจตคติและจริยธรรม</span></div>
+        <p class="subject-note">ธรรมาภิบาลและคำสั่งทางปกครองมีบางข้อ ส่วนหน้าที่และความรับผิดมีข้อฝึกน้อย</p>
+        <div class="subject-practice">
+          ${adminCategory?`<button class="practice-link" type="button" data-m="admin"><span>${icons.admin}<span>${adminCategory.short}</span></span><small>${adminCategory.questions.length} ข้อ</small></button>`:""}
+          ${ethicsCategory?`<button class="practice-link" type="button" data-m="ethics"><span>${icons.ethics}<span>${ethicsCategory.short}</span></span><small>${ethicsCategory.questions.length} ข้อ</small></button>`:""}
+        </div>
+      </section>
+      <section class="pass-criteria" aria-labelledby="pass-criteria-title">
+        <h3 id="pass-criteria-title">เกณฑ์ผ่าน</h3>
+        <div class="pass-criteria-list"><span>คิดวิเคราะห์ <b>60%</b><small>ป.โท 65%</small></span><span>ภาษาอังกฤษ <b>50%</b></span><span>ความรู้ข้าราชการที่ดี <b>60%</b></span></div>
+        <a href="https://www.ocsc.go.th/general-exam/general-exam-intro/" target="_blank" rel="noopener noreferrer">ตรวจประกาศและรายละเอียดจากสำนักงาน ก.พ.</a>
+      </section>
+    </div>
+  </dialog>
   <section aria-labelledby="mode-title">
     <div class="section-head"><h2 id="mode-title">จำลองสอบรวม</h2><p class="section-note">วัดผลครบทุกหมวด</p></div>
     <div class="modes">
@@ -174,7 +222,7 @@ function home(){
   ${categoryGroups.map(([group,categories],index)=>`<section class="mode-group" aria-labelledby="topic-group-${index}">
     <div class="section-head"><h2 id="topic-group-${index}">${group}</h2><p class="section-note">สุ่มลำดับข้อทุกครั้ง</p></div>
     <div class="mode-grid">
-      ${categories.map(category=>`<button class="btn mode-card" data-m="${category.key}"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons[category.icon]||icons.all}</span><span class="btn-copy">${category.short}<small>${category.questions.length} ข้อ</small></span></span>${arrow}</button>`).join("")}
+      ${categories.map(category=>`<button class="btn mode-card" data-m="${category.key}"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons[category.icon]||icons.all}</span><span class="btn-copy">${category.short}<small>${category.questions.length} ข้อ</small>${category.desc?`<small>${category.desc}</small>`:""}</span></span>${arrow}</button>`).join("")}
     </div>
   </section>`).join("")}
   ${(m||savedCount)?`<section class="mode-group" aria-labelledby="review-mode-title">
@@ -188,6 +236,18 @@ function home(){
     <div class="section-head"><h2 id="backup-section-title">สำรองและย้ายข้อมูล</h2></div>
     <button class="btn" id="open-backup-dialog" type="button">เปิดเครื่องมือสำรองข้อมูล</button>
   </section>`;
+  const examMapDialog=$.querySelector("#exam-map-dialog");
+  const examMapTrigger=$.querySelector("#open-exam-map");
+  examMapTrigger.addEventListener("click",()=>{
+    examMapOpener=examMapTrigger;
+    examMapDialog.showModal();
+  });
+  $.querySelector("#exam-map-close").onclick=()=>examMapDialog.close();
+  examMapDialog.addEventListener("click",event=>{if(event.target===examMapDialog)examMapDialog.close()});
+  examMapDialog.addEventListener("close",()=>{
+    if(examMapOpener?.isConnected)examMapOpener.focus();
+    examMapOpener=null;
+  });
   $.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>start(b.dataset.m));
   document.getElementById("resume-session")?.addEventListener("click",resumeSession);
   document.getElementById("open-backup-dialog").addEventListener("click",event=>{
@@ -262,6 +322,7 @@ const backupStatus=document.getElementById("backup-status");
 const backupText=document.getElementById("backup-json");
 const backupFile=document.getElementById("backup-file");
 let backupOpener=null;
+let examMapOpener=null;
 document.getElementById("feedback-close").onclick=()=>feedbackDialog.close("dismiss");
 feedbackDialog.addEventListener("click",e=>{if(e.target===feedbackDialog)feedbackDialog.close("dismiss")});
 feedbackDialog.addEventListener("close",()=>{
@@ -388,7 +449,8 @@ function done(){
   save();
   $.innerHTML=`<header class="result-head"><p class="kicker">สรุปคะแนน</p><h1 id="result-title" tabindex="-1">ผลการฝึก</h1></header>
   <section class="score-card" aria-label="คะแนนรอบนี้"><p class="section-note">คะแนนรอบนี้</p><div class="score">${score}<span class="score-total"> / ${ids.length}</span></div>
-  <p class="result-msg" role="status">${bad.length?`ตอบถูก ${score} จาก ${ids.length} ข้อ`:"ตอบถูกครบทุกข้อ"}</p></section>
+  <p class="result-msg" role="status">${bad.length?`ตอบถูก ${score} จาก ${ids.length} ข้อ`:"ตอบถูกครบทุกข้อ"}</p>
+  <p class="result-msg">${Math.round(score/ids.length*100)}% · ${score/ids.length>=0.6?"ถึง":"ยังต่ำกว่า"}เกณฑ์ผ่านของวิชานี้ (60%)</p></section>
   ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id);return `<article class="miss"><b>${question[0]}</b><span>คำตอบ: ${question[1]}</span><small>${question[5]}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
   <div class="result-actions">${bad.length?`<button class="btn primary" data-m="miss">ทบทวน ${bad.length} ข้อที่พลาด</button>`:""}
   <button class="btn" data-m="${S.cur==="miss"?"all":S.cur}">ทำชุดนี้ใหม่</button>
