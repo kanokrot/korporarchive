@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ฝึกข้อสอบ ก.พ. ภาค ก. ด้านระเบียบบริหารและจริยธรรม</title>
+<title>ฝึกข้อสอบ ก.พ. ภาค ก.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
@@ -19,8 +19,9 @@
     </button>
   </div>
   <div class="feedback-copy-block">
-    <h2 id="feedback-title"></h2>
+    <div id="feedback-title" class="feedback-explanation"></div>
     <img id="feedback-img" class="feedback-img" hidden>
+    <div id="feedback-visual" class="feedback-visual" hidden></div>
   </div>
   <div class="feedback-actions"><button class="btn primary" id="feedback-next" type="button"></button></div>
 </dialog>
@@ -52,7 +53,10 @@
     <p class="backup-status" id="backup-status" role="status" aria-live="polite"></p>
   </div>
 </dialog>
-<script src="questions.js"></script>
+<script src="questions/math.js"></script>
+<script src="questions/english.js"></script>
+<script src="questions/admin.js"></script>
+<script src="questions/ethics.js"></script>
 <script src="progress.js"></script>
 <script>
 const BANK=window.QUIZ_QUESTIONS;
@@ -91,7 +95,7 @@ for(const key of ["miss","saved"]){
   S[key]=clean;
 }
 if(needsSave)save();
-let ids,pos,res,chosen,locked;
+let ids,pos,res,chosen,locked,scratch={};
 
 const sessionModes=new Set(["all","miss","saved",...categoryByMode.keys()]);
 function cleanSession(raw){
@@ -103,7 +107,12 @@ function cleanSession(raw){
   const kept=raw.ids.map((id,index)=>({id,res:raw.res[index],chosen:raw.chosen[index],index})).filter(item=>byId.has(item.id));
   if(!kept.length)return null;
   const nextPos=kept.filter(item=>item.index<raw.pos).length;
-  return {mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos)};
+  const keptIds=new Set(kept.map(item=>item.id));
+  const notes={};
+  if(raw.scratch&&typeof raw.scratch==="object"&&!Array.isArray(raw.scratch)){
+    for(const [id,note] of Object.entries(raw.scratch))if(keptIds.has(id)&&typeof note==="string"&&note.length<=4000)notes[id]=note;
+  }
+  return {mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos),scratch:notes};
 }
 if(Object.prototype.hasOwnProperty.call(S,"session")){
   const clean=cleanSession(S.session);
@@ -112,13 +121,13 @@ if(Object.prototype.hasOwnProperty.call(S,"session")){
 }
 function persistSession(){
   if(!ids?.length)return;
-  S.session={mode:S.cur,ids:[...ids],pos,res:[...res],chosen:[...chosen]};
+  S.session={mode:S.cur,ids:[...ids],pos,res:[...res],chosen:[...chosen],scratch:{...scratch}};
   save();
 }
 function resumeSession(){
   const session=S.session;
   if(!session)return;
-  ids=[...session.ids];pos=session.pos;res=[...session.res];chosen=[...session.chosen];
+  ids=[...session.ids];pos=session.pos;res=[...session.res];chosen=[...session.chosen];scratch={...(session.scratch||{})};
   S.cur=session.mode;S.full=session.mode==="all";show();
 }
 function setPosition(next){pos=next;persistSession();show()}
@@ -133,6 +142,7 @@ function home(){
   const icons={
     play:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-5"/><path d="M5 4v4h4"/><path d="M12 8v4l3 2"/></svg>`,
     all:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+    math:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M9 6h6M5 14h14M7 18h.01M17 18h.01"/></svg>`,
     admin:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>`,
     ethics:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="m9 12 2 2 4-4"/></svg>`,
     analysis:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></svg>`,
@@ -141,22 +151,24 @@ function home(){
     miss:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`,
     saved:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4 3 4H5z"/></svg>`
   };
-  const modeNames={all:"ฝึกครบทุกหมวด",miss:"ทบทวนข้อที่เคยพลาด",saved:"ข้อที่บันทึกไว้",...Object.fromEntries(QUIZ_CATEGORIES.map(category=>[category.key,category.name]))};
+  const modeNames={all:"ฝึกจากคลังข้อสอบ",miss:"ทบทวนข้อที่เคยพลาด",saved:"ข้อที่บันทึกไว้",...Object.fromEntries(QUIZ_CATEGORIES.map(category=>[category.key,category.name]))};
   const categoryGroups=[...activeCategories.reduce((groups,category)=>{
     if(!groups.has(category.group))groups.set(category.group,[]);
     groups.get(category.group).push(category);
     return groups;
   },new Map())];
   const categoryStats=activeCategories.map(category=>`${category.short} ${category.questions.length} ข้อ`).join(", ");
+  const mathCategory=categoryByMode.get("math");
+  const englishCategory=categoryByMode.get("english");
   const adminCategory=categoryByMode.get("admin");
   const ethicsCategory=categoryByMode.get("ethics");
   const preview=D[0];
   $.innerHTML=`
   <section class="home-hero" aria-labelledby="home-title">
     <header class="hero">
-      <p class="kicker">ภาค ก. ระเบียบราชการและจริยธรรม</p>
+      <p class="kicker">ภาค ก. แยกฝึกตามวิชา</p>
       <h1 id="home-title" tabindex="-1">ฝึกข้อสอบ ก.พ.</h1>
-      <p class="sub">ฝึกระเบียบบริหารราชการแผ่นดินและจริยธรรม แยกตามหมวด พร้อมทบทวนข้อผิดและข้อที่ปักธง</p>
+      <p class="sub">ฝึกข้อสอบแยกตามวิชา พร้อมทบทวนข้อผิดและข้อที่ปักธง</p>
     </header>
     <article class="question-preview" aria-label="ตัวอย่างข้อสอบ">
       <div class="preview-head"><div><p class="preview-label">ตัวอย่างโจทย์</p><p class="preview-meta">ข้อ 1 จาก ${D.length}, ${T(preview[6])}</p></div><span class="preview-flag" aria-hidden="true">${flag}</span></div>
@@ -189,12 +201,14 @@ function home(){
         <div class="score-legend"><span><i class="legend-dot score-analysis"></i>คิดวิเคราะห์ <b>100</b></span><span><i class="legend-dot score-english"></i>อังกฤษ <b>50</b></span><span><i class="legend-dot score-civil"></i>ความรู้ข้าราชการที่ดี <b>50</b></span></div>
       </section>
       <section class="exam-subject subject-analysis" aria-labelledby="subject-analysis-title">
-        <div class="subject-heading"><span class="subject-icon">${icons.analysis}</span><h3 id="subject-analysis-title">ความสามารถในการคิดวิเคราะห์</h3><strong class="subject-score">100 คะแนน</strong><span class="coverage-badge is-missing">ยังไม่มีในแอป</span></div>
+        <div class="subject-heading"><span class="subject-icon">${icons.analysis}</span><h3 id="subject-analysis-title">ความสามารถในการคิดวิเคราะห์</h3><strong class="subject-score">100 คะแนน</strong><span class="coverage-badge ${mathCategory?.questions.length?"is-partial":"is-missing"}">${mathCategory?.questions.length?`คณิตศาสตร์ ${mathCategory.questions.length} ข้อ`:"ยังไม่มีในแอป"}</span></div>
         <div class="topic-chips"><span>ภาษาไทยและการอ่าน</span><span>จับใจความและสรุปความ</span><span>ความสัมพันธ์และตรรกะ</span><span>คณิตศาสตร์พื้นฐาน</span><span>วิเคราะห์ข้อมูล</span></div>
+        ${mathCategory?.questions.length?`<div class="subject-practice"><button class="practice-link" type="button" data-m="math"><span>${icons.math}<span>${mathCategory.short}</span></span><small>${mathCategory.questions.length} ข้อ</small></button></div>`:""}
       </section>
       <section class="exam-subject subject-english" aria-labelledby="subject-english-title">
-        <div class="subject-heading"><span class="subject-icon">${icons.english}</span><h3 id="subject-english-title">ภาษาอังกฤษ</h3><strong class="subject-score">50 คะแนน</strong><span class="coverage-badge is-missing">ยังไม่มีในแอป</span></div>
+        <div class="subject-heading"><span class="subject-icon">${icons.english}</span><h3 id="subject-english-title">ภาษาอังกฤษ</h3><strong class="subject-score">50 คะแนน</strong><span class="coverage-badge ${englishCategory?.questions.length?"is-partial":"is-missing"}">${englishCategory?.questions.length?`ภาษาอังกฤษ ${englishCategory.questions.length} ข้อ`:"ยังไม่มีในแอป"}</span></div>
         <div class="topic-chips"><span>การสื่อสาร</span><span>ศัพท์และสำนวน</span><span>โครงสร้างประโยค</span><span>การอ่าน</span><span>การเขียนเบื้องต้น</span></div>
+        ${englishCategory?.questions.length?`<div class="subject-practice"><button class="practice-link" type="button" data-m="english"><span>${icons.english}<span>${englishCategory.short}</span></span><small>${englishCategory.questions.length} ข้อ</small></button></div>`:""}
       </section>
       <section class="exam-subject subject-civil" aria-labelledby="subject-civil-title">
         <div class="subject-heading"><span class="subject-icon">${icons.civil}</span><h3 id="subject-civil-title">ความรู้และลักษณะการเป็นข้าราชการที่ดี</h3><strong class="subject-score">50 คะแนน</strong><span class="coverage-badge is-partial">มีบางส่วนในแอป</span></div>
@@ -213,10 +227,10 @@ function home(){
     </div>
   </dialog>
   <section aria-labelledby="mode-title">
-    <div class="section-head"><h2 id="mode-title">จำลองสอบรวม</h2><p class="section-note">วัดผลครบทุกหมวด</p></div>
+    <div class="section-head"><h2 id="mode-title">เลือกวิธีฝึก</h2><p class="section-note">ฝึกจากคลังข้อสอบ หรือเลือกฝึกแยกตามวิชา</p></div>
     <div class="modes">
       ${S.session?`<button class="btn primary mode-card resume-session" id="resume-session"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.play}</span><span class="btn-copy">ทำต่อ ข้อ ${S.session.pos+1} จาก ${S.session.ids.length}<small>${modeNames[S.session.mode]} ตอบแล้ว ${S.session.res.filter(v=>v!==null).length} ข้อ</small></span></span>${arrow}</button>`:""}
-      <button class="btn${S.session?"":" primary"} mode-card" data-m="all"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.all}</span><span class="btn-copy">ฝึกครบทุกหมวด<small>${D.length} ข้อ จาก ${activeCategories.length} หมวด</small></span></span>${arrow}</button>
+      <button class="btn${S.session?"":" primary"} mode-card" data-m="all"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.all}</span><span class="btn-copy">ฝึกจากคลังข้อสอบ<small>${D.length} ข้อที่มีในแอป · สุ่มลำดับทุกครั้ง</small></span></span>${arrow}</button>
     </div>
   </section>
   ${categoryGroups.map(([group,categories],index)=>`<section class="mode-group" aria-labelledby="topic-group-${index}">
@@ -263,10 +277,12 @@ function start(m){
   const mode=category?.key||m;
   const set=mode==="all"?D.map(question=>question[6]):category?.questions.map(question=>question[6])||(mode==="miss"?S.miss:mode==="saved"?S.saved:null);
   if(!set?.length)return;
-  ids=mode==="all"?set:sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);S.full=mode==="all";S.cur=mode;persistSession();show();
+  ids=sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);scratch={};S.full=mode==="all";S.cur=mode;persistSession();show();
 }
 function show(){
   const id=ids[pos],d=byId.get(id),opts=sh([0,1,2,3]),marked=(S.saved||[]).includes(id),answered=res[pos]!==null;
+  const mathPrefix=categoryByMode.get("math")?.prefix;
+  const hasScratch=Boolean(mathPrefix&&id.startsWith(mathPrefix));
   locked=answered;
   $.classList.remove("home-mode");
   $.classList.add("quiz-mode");
@@ -276,11 +292,19 @@ function show(){
   <section class="question-card" aria-labelledby="question"><div class="question-tools"><button class="bookmark-button" id="toggle-bookmark" type="button" aria-label="${marked?"เอาธงออก":"ปักธงข้อนี้"}" title="${marked?"เอาธงออก":"ปักธงข้อนี้"}" aria-pressed="${marked}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="flag-pole" d="M5 21V4"/><path class="flag-cloth" d="M5 4h14l-3 4 3 4H5z"/></svg></button></div><h1 class="q" id="question" tabindex="-1">${d[0]}</h1>
   <div id="o" role="group" aria-label="ตัวเลือกคำตอบ">${opts.map(k=>`<button class="opt${answered&&k===0?" ok":""}${answered&&k===chosen[pos]&&k!==0?" no":""}" data-k="${k}"${answered?" disabled":""}>${d[1+k]}</button>`).join("")}</div>
   <div id="f">${answered?`<div class="answer-summary"><span>${res[pos]?"ตอบถูก":"คำตอบยังไม่ถูก"}</span><button class="btn" id="reopen-feedback" type="button">เปิดคำอธิบาย</button></div>`:""}</div></section>
-  </div><aside class="question-nav" aria-label="แผงเลือกข้อ"><div class="question-nav-head"><h2>ข้อสอบชุดนี้</h2><p id="answered-count">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</p></div>
+  </div><aside class="question-nav" aria-label="แผงเลือกข้อ">
+  ${hasScratch?`<details class="scratch-pad scratch-sidebar" open><summary>พื้นที่ทด</summary><div class="scratch-content"><label for="scratch-input">จดวิธีคิดไว้ตรงนี้</label><textarea id="scratch-input" rows="5" maxlength="4000" placeholder="เช่น 4 − 3 = 1"></textarea><div class="scratch-meta"><small>บันทึกอัตโนมัติในชุดนี้</small><button class="scratch-clear" id="clear-scratch" type="button">ล้าง</button></div></div></details>`:""}
+  <div class="question-nav-head"><h2>ข้อสอบชุดนี้</h2><p id="answered-count">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</p></div>
   <div class="question-grid" id="question-grid"></div>
   <div class="question-legend"><span><i class="legend-current" aria-hidden="true"></i>ข้อปัจจุบัน</span><span><svg class="legend-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>ตอบแล้ว</span><span><svg class="legend-flag" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 14V2m0 1h8l-2 3 2 3H4"/></svg>ปักธงไว้</span></div>
   <button class="btn primary finish-quiz" id="finish-quiz" type="button">ส่งคำตอบ</button><button class="btn home-quiz" id="home-quiz" type="button">กลับหน้าแรก</button></aside></div>`;
   document.getElementById("question").focus();
+  const scratchInput=document.getElementById("scratch-input");
+  if(scratchInput){
+    scratchInput.value=scratch[id]||"";
+    scratchInput.oninput=()=>{scratch[id]=scratchInput.value;persistSession()};
+    document.getElementById("clear-scratch").onclick=()=>{delete scratch[id];scratchInput.value="";persistSession();scratchInput.focus()};
+  }
   const bookmark=document.getElementById("toggle-bookmark");
   bookmark.onclick=()=>{
     const saved=new Set(S.saved||[]);
@@ -406,6 +430,52 @@ function openFeedback(right,id,last){
     :`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 5 10 10m0-10L5 15"/></svg>`;
   document.getElementById("feedback-status").textContent=right?"ตอบถูก":"ยังไม่ถูก";
   document.getElementById("feedback-title").textContent=byId.get(id)[5];
+  const visual=document.getElementById("feedback-visual");
+  feedbackDialog.classList.toggle("has-visual",id==="math-001");
+  if(id==="math-001"){
+    visual.innerHTML=`<figure class="sequence-figure">
+      <figcaption>ดูพจน์ ผลต่าง และกฎที่ใช้หาคำตอบ</figcaption>
+      <svg class="sequence-svg" viewBox="0 0 360 232" role="img" aria-labelledby="math-series-title math-series-desc">
+        <title id="math-series-title">วิธีหาอนุกรมพจน์ถัดจาก 29</title>
+        <desc id="math-series-desc">พจน์ 3, 4, 7, 14, 29, 60 มีผลต่าง 1, 3, 7, 15, 31 ตามลำดับ ผลต่างแต่ละตัวคูณสองแล้วบวกหนึ่ง ดังนั้น 29 บวก 31 เท่ากับ 60</desc>
+        <defs><marker id="series-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 5 2.5 0 5z" fill="currentColor"/></marker></defs>
+        <text class="sequence-label" x="8" y="16">พจน์</text>
+        <g class="sequence-stage reveal-one">
+          <g class="term-node"><rect x="16" y="26" width="36" height="32" rx="8"/><text x="34" y="47">3</text></g>
+          <g class="term-node"><rect x="74" y="26" width="36" height="32" rx="8"/><text x="92" y="47">4</text></g>
+          <g class="term-node"><rect x="132" y="26" width="36" height="32" rx="8"/><text x="150" y="47">7</text></g>
+          <g class="term-node"><rect x="190" y="26" width="36" height="32" rx="8"/><text x="208" y="47">14</text></g>
+          <g class="term-node"><rect x="248" y="26" width="36" height="32" rx="8"/><text x="266" y="47">29</text></g>
+          <g class="term-node term-final"><rect x="306" y="26" width="36" height="32" rx="8"/><text x="324" y="47">60</text></g>
+          <path class="sequence-arrow" d="M54 42h16M112 42h16M170 42h16M228 42h16M286 42h16" marker-end="url(#series-arrow)"/>
+        </g>
+        <text class="sequence-label" x="8" y="88">ผลต่าง</text>
+        <g class="sequence-stage reveal-two">
+          <g class="difference-node"><rect x="44" y="70" width="36" height="30" rx="15"/><text x="62" y="90">+1</text></g>
+          <g class="difference-node"><rect x="102" y="70" width="36" height="30" rx="15"/><text x="120" y="90">+3</text></g>
+          <g class="difference-node"><rect x="160" y="70" width="36" height="30" rx="15"/><text x="178" y="90">+7</text></g>
+          <g class="difference-node"><rect x="218" y="70" width="36" height="30" rx="15"/><text x="236" y="90">+15</text></g>
+          <g class="difference-node difference-final"><rect x="276" y="70" width="36" height="30" rx="15"/><text x="294" y="90">+31</text></g>
+        </g>
+        <g class="sequence-stage reveal-three">
+          <text class="sequence-rule" x="180" y="124">รูปแบบของผลต่าง: คูณ 2 แล้วบวก 1</text>
+          <text class="sequence-example" x="92" y="150">1 × 2 + 1 = 3</text>
+          <text class="sequence-example" x="268" y="150">3 × 2 + 1 = 7</text>
+          <text class="sequence-example" x="92" y="172">7 × 2 + 1 = 15</text>
+          <text class="sequence-example" x="268" y="172">15 × 2 + 1 = 31</text>
+        </g>
+        <g class="sequence-stage reveal-four">
+          <rect class="sequence-answer-box" x="16" y="188" width="326" height="36" rx="10"/>
+          <text class="sequence-answer-label" x="28" y="211">พจน์ถัดไป</text>
+          <text class="sequence-answer" x="240" y="213">29 + 31 = 60</text>
+        </g>
+      </svg>
+    </figure>`;
+    visual.hidden=false;
+  }else{
+    visual.hidden=true;
+    visual.innerHTML="";
+  }
   const image=document.getElementById("feedback-img");
   const imagePath=window.QUIZ_IMAGES[id];
   if(imagePath){image.src=imagePath;image.hidden=false}
@@ -439,6 +509,7 @@ function pick(b,id){
 function done(){
   $.classList.remove("quiz-mode");
   delete S.session;
+  scratch={};
   const score=res.filter(Boolean).length,bad=ids.filter((_,k)=>!res[k]);
   if(S.cur==="miss"){S.miss=(S.miss||[]).filter(id=>bad.includes(id))}
   else if(S.cur==="all"){
@@ -450,7 +521,7 @@ function done(){
   $.innerHTML=`<header class="result-head"><p class="kicker">สรุปคะแนน</p><h1 id="result-title" tabindex="-1">ผลการฝึก</h1></header>
   <section class="score-card" aria-label="คะแนนรอบนี้"><p class="section-note">คะแนนรอบนี้</p><div class="score">${score}<span class="score-total"> / ${ids.length}</span></div>
   <p class="result-msg" role="status">${bad.length?`ตอบถูก ${score} จาก ${ids.length} ข้อ`:"ตอบถูกครบทุกข้อ"}</p>
-  <p class="result-msg">${Math.round(score/ids.length*100)}% · ${score/ids.length>=0.6?"ถึง":"ยังต่ำกว่า"}เกณฑ์ผ่านของวิชานี้ (60%)</p></section>
+  <p class="result-msg">${Math.round(score/ids.length*100)}% จากชุดฝึก${S.cur==="all"?" · รวมข้อที่มีในคลัง ไม่ได้สุ่มตามสัดส่วนสอบจริง":""}</p></section>
   ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id);return `<article class="miss"><b>${question[0]}</b><span>คำตอบ: ${question[1]}</span><small>${question[5]}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
   <div class="result-actions">${bad.length?`<button class="btn primary" data-m="miss">ทบทวน ${bad.length} ข้อที่พลาด</button>`:""}
   <button class="btn" data-m="${S.cur==="miss"?"all":S.cur}">ทำชุดนี้ใหม่</button>
