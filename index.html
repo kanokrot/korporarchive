@@ -20,20 +20,24 @@
   </div>
   <div class="feedback-copy-block">
     <h2 id="feedback-title"></h2>
+    <img id="feedback-img" class="feedback-img" hidden>
   </div>
   <div class="feedback-actions"><button class="btn primary" id="feedback-next" type="button"></button></div>
 </dialog>
 <script src="questions.js"></script>
 <script>
 const BANK=window.QUIZ_QUESTIONS;
-const D=[...BANK.admin,...BANK.ethics];
+const QUIZ_CATEGORIES=window.QUIZ_CATEGORIES.map(category=>({...category,questions:BANK[category.key]||[]}));
+const activeCategories=QUIZ_CATEGORIES.filter(category=>category.questions.length);
+const categoryByMode=new Map(QUIZ_CATEGORIES.map(category=>[category.key,category]));
+const D=activeCategories.flatMap(category=>category.questions);
 const byId=new Map();
 D.forEach(question=>{
   const id=question[6];
   if(byId.has(id))console.error(`Duplicate question id: ${id}`);
   byId.set(id,question);
 });
-const T=id=>id.startsWith("adm-")?"ระเบียบบริหารราชการแผ่นดิน":"จริยธรรมข้าราชการ";
+const T=id=>QUIZ_CATEGORIES.find(category=>id.startsWith(category.prefix))?.name||"";
 const $=document.getElementById("app");
 const sh=a=>{a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
 let S={};try{S=JSON.parse(localStorage.getItem("kpq")||"{}")}catch(e){}
@@ -59,15 +63,17 @@ for(const key of ["miss","saved"]){
 if(needsSave)save();
 let ids,pos,res,chosen,locked;
 
-const sessionModes=new Set(["all","a","b","miss","saved"]);
+const sessionModes=new Set(["all","miss","saved",...categoryByMode.keys()]);
 function cleanSession(raw){
-  if(!raw||typeof raw!=="object"||!sessionModes.has(raw.mode)||!Array.isArray(raw.ids)||!raw.ids.length||!Array.isArray(raw.res)||!Array.isArray(raw.chosen)||raw.res.length!==raw.ids.length||raw.chosen.length!==raw.ids.length||!Number.isInteger(raw.pos))return null;
+  if(!raw||typeof raw!=="object"||!Array.isArray(raw.ids)||!raw.ids.length||!Array.isArray(raw.res)||!Array.isArray(raw.chosen)||raw.res.length!==raw.ids.length||raw.chosen.length!==raw.ids.length||!Number.isInteger(raw.pos))return null;
+  const mode=raw.mode==="a"?"admin":raw.mode==="b"?"ethics":raw.mode;
+  if(!sessionModes.has(mode))return null;
   if(raw.ids.some(id=>typeof id!=="string")||raw.res.some(value=>value!==null&&typeof value!=="boolean")||raw.chosen.some(value=>value!==null&&(!Number.isInteger(value)||value<0||value>3)))return null;
   if(raw.res.some((value,index)=>(value===null)!==(raw.chosen[index]===null)))return null;
   const kept=raw.ids.map((id,index)=>({id,res:raw.res[index],chosen:raw.chosen[index],index})).filter(item=>byId.has(item.id));
   if(!kept.length)return null;
   const nextPos=kept.filter(item=>item.index<raw.pos).length;
-  return {mode:raw.mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos)};
+  return {mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos)};
 }
 if(Object.prototype.hasOwnProperty.call(S,"session")){
   const clean=cleanSession(S.session);
@@ -102,7 +108,13 @@ function home(){
     miss:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`,
     saved:`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4 3 4H5z"/></svg>`
   };
-  const modeNames={all:"ฝึกครบทุกหมวด",a:"ระเบียบบริหารราชการแผ่นดิน",b:"จริยธรรมข้าราชการ",miss:"ทบทวนข้อที่เคยพลาด",saved:"ข้อที่บันทึกไว้"};
+  const modeNames={all:"ฝึกครบทุกหมวด",miss:"ทบทวนข้อที่เคยพลาด",saved:"ข้อที่บันทึกไว้",...Object.fromEntries(QUIZ_CATEGORIES.map(category=>[category.key,category.name]))};
+  const categoryGroups=[...activeCategories.reduce((groups,category)=>{
+    if(!groups.has(category.group))groups.set(category.group,[]);
+    groups.get(category.group).push(category);
+    return groups;
+  },new Map())];
+  const categoryStats=activeCategories.map(category=>`${category.short} ${category.questions.length} ข้อ`).join(", ");
   const preview=D[0];
   $.innerHTML=`
   <section class="home-hero" aria-labelledby="home-title">
@@ -118,24 +130,23 @@ function home(){
     </article>
   </section>
   <section class="stats-grid" aria-label="ภาพรวมการฝึก">
-    <div class="stat-box stat-total"><p class="stat-label">คลังข้อสอบ</p><p class="stat-val">${D.length} ข้อ</p><p class="stat-sub">บริหารฯ ${BANK.admin.length} ข้อ, จริยธรรม ${BANK.ethics.length} ข้อ</p></div>
+    <div class="stat-box stat-total"><p class="stat-label">คลังข้อสอบ</p><p class="stat-val">${D.length} ข้อ</p><p class="stat-sub">${categoryStats}</p></div>
     <div class="stat-box"><p class="stat-label">คะแนนสูงสุดในชุดรวม</p><p class="stat-val">${S.best?`${S.best.score} / ${S.best.total}`:"ยังไม่มีคะแนน"}</p><p class="stat-sub">${S.best?"คะแนนจากรอบที่ทำชุดรวมครบ":"จะแสดงหลังส่งคำตอบครบชุด"}</p></div>
     <div class="stat-box"><p class="stat-label">รายการทบทวน</p><p class="stat-val">${m+savedCount} รายการ</p><p class="stat-sub">ข้อผิด ${m} ข้อ, ปักธง ${savedCount} ข้อ</p></div>
   </section>
   <section aria-labelledby="mode-title">
-    <div class="section-head"><h2 id="mode-title">จำลองสอบรวม</h2><p class="section-note">วัดผลครบทั้ง 2 หมวด</p></div>
+    <div class="section-head"><h2 id="mode-title">จำลองสอบรวม</h2><p class="section-note">วัดผลครบทุกหมวด</p></div>
     <div class="modes">
       ${S.session?`<button class="btn primary mode-card resume-session" id="resume-session"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.play}</span><span class="btn-copy">ทำต่อ ข้อ ${S.session.pos+1} จาก ${S.session.ids.length}<small>${modeNames[S.session.mode]} ตอบแล้ว ${S.session.res.filter(v=>v!==null).length} ข้อ</small></span></span>${arrow}</button>`:""}
-      <button class="btn${S.session?"":" primary"} mode-card" data-m="all"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.all}</span><span class="btn-copy">ฝึกครบทุกหมวด<small>${D.length} ข้อ จากทั้งระเบียบราชการและจริยธรรม</small></span></span>${arrow}</button>
+      <button class="btn${S.session?"":" primary"} mode-card" data-m="all"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.all}</span><span class="btn-copy">ฝึกครบทุกหมวด<small>${D.length} ข้อ จาก ${activeCategories.length} หมวด</small></span></span>${arrow}</button>
     </div>
   </section>
-  <section class="mode-group" aria-labelledby="topic-title">
-    <div class="section-head"><h2 id="topic-title">เลือกฝึกตามหมวดวิชา</h2><p class="section-note">สุ่มลำดับข้อทุกครั้ง</p></div>
+  ${categoryGroups.map(([group,categories],index)=>`<section class="mode-group" aria-labelledby="topic-group-${index}">
+    <div class="section-head"><h2 id="topic-group-${index}">${group}</h2><p class="section-note">สุ่มลำดับข้อทุกครั้ง</p></div>
     <div class="mode-grid">
-      <button class="btn mode-card" data-m="a"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.admin}</span><span class="btn-copy">ระเบียบบริหารฯ<small>${BANK.admin.length} ข้อ</small></span></span>${arrow}</button>
-      <button class="btn mode-card" data-m="b"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.ethics}</span><span class="btn-copy">จริยธรรมข้าราชการ<small>${BANK.ethics.length} ข้อ</small></span></span>${arrow}</button>
+      ${categories.map(category=>`<button class="btn mode-card" data-m="${category.key}"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons[category.icon]||icons.all}</span><span class="btn-copy">${category.short}<small>${category.questions.length} ข้อ</small></span></span>${arrow}</button>`).join("")}
     </div>
-  </section>
+  </section>`).join("")}
   ${(m||savedCount)?`<section class="mode-group" aria-labelledby="review-mode-title">
     <div class="section-head"><h2 id="review-mode-title">ทบทวนเฉพาะจุด</h2><p class="section-note">เก็บตกข้อที่ยังไม่แม่น</p></div>
     <div class="mode-grid">
@@ -148,8 +159,11 @@ function home(){
 }
 function start(m){
   if(S.session&&!confirm("\u0e21\u0e35\u0e23\u0e2d\u0e1a\u0e17\u0e35\u0e48\u0e17\u0e33\u0e04\u0e49\u0e32\u0e07\u0e44\u0e27\u0e49 \u0e15\u0e49\u0e2d\u0e07\u0e01\u0e32\u0e23\u0e17\u0e34\u0e49\u0e07\u0e23\u0e2d\u0e1a\u0e40\u0e14\u0e34\u0e21\u0e41\u0e25\u0e49\u0e27\u0e40\u0e23\u0e34\u0e48\u0e21\u0e0a\u0e38\u0e14\u0e43\u0e2b\u0e21\u0e48\u0e2b\u0e23\u0e37\u0e2d\u0e44\u0e21\u0e48?"))return;
-  const set={all:D.map(question=>question[6]),a:BANK.admin.map(question=>question[6]),b:BANK.ethics.map(question=>question[6]),miss:S.miss||[],saved:S.saved||[]}[m];
-  ids=m==="all"?set:sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);S.full=m==="all";S.cur=m;persistSession();show();
+  const category=categoryByMode.get(m);
+  const mode=category?.key||m;
+  const set=mode==="all"?D.map(question=>question[6]):category?.questions.map(question=>question[6])||(mode==="miss"?S.miss:mode==="saved"?S.saved:null);
+  if(!set?.length)return;
+  ids=mode==="all"?set:sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);S.full=mode==="all";S.cur=mode;persistSession();show();
 }
 function show(){
   const id=ids[pos],d=byId.get(id),opts=sh([0,1,2,3]),marked=(S.saved||[]).includes(id),answered=res[pos]!==null;
@@ -222,6 +236,10 @@ function openFeedback(right,id,last){
     :`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 5 10 10m0-10L5 15"/></svg>`;
   document.getElementById("feedback-status").textContent=right?"ตอบถูก":"ยังไม่ถูก";
   document.getElementById("feedback-title").textContent=byId.get(id)[5];
+  const image=document.getElementById("feedback-img");
+  const imagePath=window.QUIZ_IMAGES[id];
+  if(imagePath){image.src=imagePath;image.hidden=false}
+  else{image.hidden=true;image.removeAttribute("src")}
   feedbackNext.textContent=last?"ดูผลคะแนน":"ข้อต่อไป";
   feedbackDialog.dataset.last=String(last);
   feedbackDialog.returnValue="";

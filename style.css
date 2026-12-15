@@ -121,6 +121,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .feedback-copy-block{padding:16px 24px 24px}
 .feedback-status{color:var(--secondary);font-size:14px;font-weight:500;line-height:20px}
 .feedback-copy-block h2{font-size:20px;font-weight:500;line-height:1.5}
+.feedback-img:not([hidden]){display:block;max-width:100%;height:auto;margin-top:16px;border-radius:8px}
 .feedback-actions{display:grid;padding:0 24px 24px}
 .feedback-actions .btn.primary{min-height:56px;justify-content:center;text-align:center}
 .result-head{padding:0 0 24px}
