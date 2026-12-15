@@ -24,9 +24,39 @@
   </div>
   <div class="feedback-actions"><button class="btn primary" id="feedback-next" type="button"></button></div>
 </dialog>
+<dialog class="feedback-dialog backup-dialog" id="backup-dialog" aria-labelledby="backup-dialog-title">
+  <div class="feedback-head">
+    <div class="feedback-result"><p class="feedback-status">สำรองและย้ายข้อมูล</p></div>
+    <button class="icon-button" id="backup-close" type="button" aria-label="ปิดหน้าต่างสำรองข้อมูล">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="feedback-copy-block backup-content">
+    <h2 id="backup-dialog-title">ย้ายความคืบหน้าระหว่างอุปกรณ์</h2>
+    <div class="backup-actions">
+      <button class="btn" id="backup-download" type="button">ดาวน์โหลดไฟล์</button>
+      <button class="btn" id="backup-copy" type="button">คัดลอกเป็นข้อความ</button>
+    </div>
+    <label class="backup-label" for="backup-json">ข้อมูลสำรองหรือข้อความนำเข้า</label>
+    <textarea id="backup-json" rows="8" spellcheck="false" aria-describedby="backup-status"></textarea>
+    <div class="backup-import-actions">
+      <input class="sr-only" id="backup-file" type="file" accept=".json,application/json">
+      <label class="btn backup-file-label" for="backup-file">เลือกไฟล์นำเข้า</label>
+      <button class="btn" id="backup-import-text" type="button">นำเข้าจากข้อความที่วาง</button>
+    </div>
+    <fieldset class="backup-mode">
+      <legend>วิธีนำเข้าความคืบหน้า</legend>
+      <label><input type="radio" name="backup-mode" value="merge" checked> รวมกับของเดิม</label>
+      <label><input type="radio" name="backup-mode" value="replace"> แทนที่ของเดิม</label>
+    </fieldset>
+    <p class="backup-status" id="backup-status" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
 <script src="questions.js"></script>
+<script src="progress.js"></script>
 <script>
 const BANK=window.QUIZ_QUESTIONS;
+const {buildExport,parseImport,mergeProgress,replaceProgress}=window.KPQ_PROGRESS;
 const QUIZ_CATEGORIES=window.QUIZ_CATEGORIES.map(category=>({...category,questions:BANK[category.key]||[]}));
 const activeCategories=QUIZ_CATEGORIES.filter(category=>category.questions.length);
 const categoryByMode=new Map(QUIZ_CATEGORIES.map(category=>[category.key,category]));
@@ -153,9 +183,19 @@ function home(){
       ${m?`<button class="btn mode-card review-miss" data-m="miss"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.miss}</span><span class="btn-copy">ทบทวนข้อที่เคยพลาด<small>เหลือ ${m} ข้อที่ต้องซ่อม</small></span></span>${arrow}</button>`:""}
       ${savedCount?`<button class="btn mode-card" data-m="saved"><span class="mode-left"><span class="mode-icon" aria-hidden="true">${icons.saved}</span><span class="btn-copy">ข้อที่ปักธงบันทึกไว้<small>มี ${savedCount} ข้อ</small></span></span>${arrow}</button>`:""}
     </div>
-  </section>`:""}`;
+  </section>`:""}
+  <section class="mode-group backup-section" aria-labelledby="backup-section-title">
+    <div class="section-head"><h2 id="backup-section-title">สำรองและย้ายข้อมูล</h2></div>
+    <button class="btn" id="open-backup-dialog" type="button">เปิดเครื่องมือสำรองข้อมูล</button>
+  </section>`;
   $.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>start(b.dataset.m));
   document.getElementById("resume-session")?.addEventListener("click",resumeSession);
+  document.getElementById("open-backup-dialog").addEventListener("click",event=>{
+    backupOpener=event.currentTarget;
+    refreshBackupText();
+    backupStatus.textContent="";
+    backupDialog.showModal();
+  });
 }
 function start(m){
   if(S.session&&!confirm("\u0e21\u0e35\u0e23\u0e2d\u0e1a\u0e17\u0e35\u0e48\u0e17\u0e33\u0e04\u0e49\u0e32\u0e07\u0e44\u0e27\u0e49 \u0e15\u0e49\u0e2d\u0e07\u0e01\u0e32\u0e23\u0e17\u0e34\u0e49\u0e07\u0e23\u0e2d\u0e1a\u0e40\u0e14\u0e34\u0e21\u0e41\u0e25\u0e49\u0e27\u0e40\u0e23\u0e34\u0e48\u0e21\u0e0a\u0e38\u0e14\u0e43\u0e2b\u0e21\u0e48\u0e2b\u0e23\u0e37\u0e2d\u0e44\u0e21\u0e48?"))return;
@@ -217,10 +257,79 @@ function updateQuestionNav(){
 }
 const feedbackDialog=document.getElementById("feedback-dialog");
 const feedbackNext=document.getElementById("feedback-next");
+const backupDialog=document.getElementById("backup-dialog");
+const backupStatus=document.getElementById("backup-status");
+const backupText=document.getElementById("backup-json");
+const backupFile=document.getElementById("backup-file");
+let backupOpener=null;
 document.getElementById("feedback-close").onclick=()=>feedbackDialog.close("dismiss");
 feedbackDialog.addEventListener("click",e=>{if(e.target===feedbackDialog)feedbackDialog.close("dismiss")});
 feedbackDialog.addEventListener("close",()=>{
   if(feedbackDialog.returnValue!=="next")document.getElementById("reopen-feedback")?.focus();
+});
+document.getElementById("backup-close").onclick=()=>backupDialog.close("dismiss");
+backupDialog.addEventListener("click",event=>{if(event.target===backupDialog)backupDialog.close("dismiss")});
+backupDialog.addEventListener("close",()=>{
+  if(backupOpener?.isConnected)backupOpener.focus();
+  backupOpener=null;
+});
+function refreshBackupText(){
+  backupText.value=JSON.stringify(buildExport(S),null,2);
+  return backupText.value;
+}
+function importProgress(text){
+  const result=parseImport(text,validIds);
+  if(!result.ok){backupStatus.textContent=result.error;return false}
+  const mode=document.querySelector('input[name="backup-mode"]:checked')?.value||"merge";
+  if(mode==="replace"&&!confirm("แทนที่คะแนนและรายการทบทวนของอุปกรณ์นี้ด้วยข้อมูลนำเข้าใช่ไหม?")){
+    backupStatus.textContent="ยกเลิกการนำเข้า ข้อมูลเดิมยังอยู่";
+    return false;
+  }
+  S=mode==="replace"?replaceProgress(S,result.data):mergeProgress(S,result.data);
+  save();
+  home();
+  backupOpener=document.getElementById("open-backup-dialog");
+  refreshBackupText();
+  backupStatus.textContent=`นำเข้าแล้ว: ข้อผิด ${S.miss.length} ข้อ, ปักธง ${S.saved.length} ข้อ${result.dropped?`, ข้าม ${result.dropped} ข้อที่ไม่อยู่ในคลัง`:""}`;
+  return true;
+}
+document.getElementById("backup-download").onclick=()=>{
+  const json=refreshBackupText();
+  const now=new Date();
+  const date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  const blob=new Blob([json],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=`korporarchive-progress-${date}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  backupStatus.textContent="ดาวน์โหลดไฟล์สำรองแล้ว";
+};
+document.getElementById("backup-copy").onclick=async()=>{
+  const json=refreshBackupText();
+  try{
+    if(!navigator.clipboard?.writeText)throw new Error("Clipboard API unavailable");
+    await navigator.clipboard.writeText(json);
+    backupStatus.textContent="คัดลอกข้อมูลสำรองแล้ว";
+  }catch(e){
+    backupText.focus();
+    backupText.select();
+    backupStatus.textContent="เลือกข้อความไว้แล้ว กดคัดลอกเพื่อนำไปใช้";
+  }
+};
+document.getElementById("backup-import-text").onclick=()=>importProgress(backupText.value);
+backupFile.addEventListener("change",async()=>{
+  const file=backupFile.files?.[0];
+  if(!file)return;
+  try{
+    const text=await file.text();
+    backupText.value=text;
+    importProgress(text);
+  }catch(e){backupStatus.textContent="อ่านไฟล์ไม่สำเร็จ กรุณาเลือกไฟล์ JSON อีกครั้ง"}
+  finally{backupFile.value=""}
 });
 feedbackNext.onclick=()=>{
   const last=feedbackDialog.dataset.last==="true";

@@ -124,6 +124,19 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .feedback-img:not([hidden]){display:block;max-width:100%;height:auto;margin-top:16px;border-radius:8px}
 .feedback-actions{display:grid;padding:0 24px 24px}
 .feedback-actions .btn.primary{min-height:56px;justify-content:center;text-align:center}
+.backup-dialog{width:min(calc(100% - 32px),560px)}
+.backup-content{display:grid;gap:16px}
+.backup-content h2{margin:0}
+.backup-actions,.backup-import-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.backup-dialog .btn{min-height:48px;justify-content:center;padding:12px;text-align:center}
+.backup-file-label{align-items:center;cursor:pointer}
+.backup-label,.backup-mode legend{color:var(--secondary);font-size:14px;font-weight:500}
+#backup-json{display:block;width:100%;min-height:176px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;text-align:left;resize:vertical}
+#backup-json:focus-visible,#backup-file:focus-visible+.backup-file-label{outline:3px solid var(--accent);outline-offset:3px}
+.backup-mode{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.backup-mode label{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--secondary)}
+.backup-mode input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.backup-status{min-height:24px;color:var(--secondary);font-size:14px;line-height:24px}
 .result-head{padding:0 0 24px}
 .score-card{padding:24px;border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:12px;background:var(--surface)}
 .score{margin:8px 0;color:var(--accent);font-size:64px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -147,6 +160,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   .feedback-head{padding:20px 20px 0}
   .feedback-copy-block{padding:16px 20px 20px}
   .feedback-actions{padding:0 20px 20px}
+  .backup-actions,.backup-import-actions{grid-template-columns:1fr}
 }
 @media(max-width:760px){
   main.quiz-mode{max-width:760px}
