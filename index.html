@@ -74,6 +74,23 @@ D.forEach(question=>{
 });
 const T=id=>QUIZ_CATEGORIES.find(category=>id.startsWith(category.prefix))?.name||"";
 const $=document.getElementById("app");
+function renderRich(str){
+  const text=String(str??"");
+  if(/^<div\s+class=['"]eng-explain['"]/i.test(text.trimStart()))return text;
+  const safe=text
+    .replace(/[&<>]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[char]))
+    .replace(/&lt;(\/)?(u|b|i|mark)&gt;/gi,(_,close,tag)=>`<${close||""}${tag.toLowerCase()}>`)
+    .replace(/\*\*([\s\S]+?)\*\*/g,"<b>$1</b>");
+  const lines=safe.split(/\r\n?|\n/),blocks=[];
+  for(let i=0;i<lines.length;){
+    if(lines[i].startsWith("- ")){
+      const items=[];
+      while(i<lines.length&&lines[i].startsWith("- "))items.push(`<li>${lines[i++].slice(2)}</li>`);
+      blocks.push(`<ul>${items.join("")}</ul>`);
+    }else blocks.push(lines[i++]);
+  }
+  return blocks.join("<br>");
+}
 const sh=a=>{a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
 let S={};try{S=JSON.parse(localStorage.getItem("kpq")||"{}")}catch(e){}
 if(typeof S.best==="number")S.best={score:S.best,total:30};
@@ -174,7 +191,7 @@ function home(){
     </header>
     <article class="question-preview" aria-label="ตัวอย่างข้อสอบ">
       <div class="preview-head"><div><p class="preview-label">ตัวอย่างโจทย์</p><p class="preview-meta">ข้อ 1 จาก ${D.length}, ${T(preview[6])}</p></div><span class="preview-flag" aria-hidden="true">${flag}</span></div>
-      <h2 class="preview-question">${preview[0]}</h2>
+      <h2 class="preview-question">${renderRich(preview[0])}</h2>
       <div class="preview-options">${preview.slice(1,5).map(option=>`<div class="preview-option">${option}</div>`).join("")}</div>
     </article>
   </section>
@@ -281,6 +298,16 @@ function start(m){
   if(!set?.length)return;
   ids=sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);scratch={};drawings={};S.full=mode==="all";S.cur=mode;persistSession();show();
 }
+function renderAnswerBox(right,last){
+  const icon=right
+    ?`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>`
+    :`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg>`;
+  return `<div class="answer-summary">
+    <div class="answer-status ${right?"is-correct":"is-incorrect"}">${icon}<span>${right?"ตอบถูก":"คำตอบยังไม่ถูก"}</span></div>
+    <button class="btn" id="reopen-feedback" type="button">เปิดคำอธิบาย</button>
+    <button class="btn primary next" id="continue-feedback" type="button">${last?"ดูผลคะแนน":"ข้อต่อไป"}</button>
+  </div>`;
+}
 function show(){
   const id=ids[pos],d=byId.get(id),opts=sh([0,1,2,3]),marked=(S.saved||[]).includes(id),answered=res[pos]!==null;
   const mathPrefix=categoryByMode.get("math")?.prefix;
@@ -291,10 +318,9 @@ function show(){
   const answeredCount=res.filter(value=>value!==null).length;
   $.innerHTML=`<div class="quiz-layout"><div class="quiz-main">
   <section class="quiz-top" aria-label="ความคืบหน้าการทำแบบฝึก"><div class="meta"><span>ข้อ ${pos+1} จาก ${ids.length}</span><span>${T(id)}</span></div><progress class="progress" max="${ids.length}" value="${answeredCount}" aria-label="ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ"><span class="sr-only">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</span></progress></section>
-  <section class="question-card" aria-labelledby="question"><div class="question-tools"><button class="bookmark-button" id="toggle-bookmark" type="button" aria-label="${marked?"เอาธงออก":"ปักธงข้อนี้"}" title="${marked?"เอาธงออก":"ปักธงข้อนี้"}" aria-pressed="${marked}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="flag-pole" d="M5 21V4"/><path class="flag-cloth" d="M5 4h14l-3 4 3 4H5z"/></svg></button></div><h1 class="q" id="question" tabindex="-1">${d[0]}</h1>
+  <section class="question-card" aria-labelledby="question"><div class="question-tools"><button class="bookmark-button" id="toggle-bookmark" type="button" aria-label="${marked?"เอาธงออก":"ปักธงข้อนี้"}" title="${marked?"เอาธงออก":"ปักธงข้อนี้"}" aria-pressed="${marked}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="flag-pole" d="M5 21V4"/><path class="flag-cloth" d="M5 4h14l-3 4 3 4H5z"/></svg></button></div><h1 class="q" id="question" tabindex="-1">${renderRich(d[0])}</h1>
   <div id="o" role="group" aria-label="ตัวเลือกคำตอบ">${opts.map(k=>`<button class="opt${answered&&k===0?" ok":""}${answered&&k===chosen[pos]&&k!==0?" no":""}" data-k="${k}"${answered?" disabled":""}>${d[1+k]}</button>`).join("")}</div>
-  <div id="f">${answered?`<div class="answer-summary"><span>${res[pos]?"ตอบถูก":"คำตอบยังไม่ถูก"}</span><button class="btn" id="reopen-feedback" type="button">เปิดคำอธิบาย</button></div>`:""}</div></section>
-  </div><aside class="question-nav" aria-label="แผงเลือกข้อ">
+<div id="f">${answered?renderAnswerBox(Boolean(res[pos]),pos===ids.length-1):""}</div></div><aside class="question-nav" aria-label="แผงเลือกข้อ">
   ${hasScratch?`<details class="scratch-pad scratch-sidebar" open><summary>พื้นที่ทด</summary><div class="scratch-content"><label for="scratch-input">จดวิธีคิดไว้ตรงนี้</label><textarea id="scratch-input" rows="5" maxlength="4000" placeholder="เช่น 4 − 3 = 1"></textarea><div class="scratch-meta"><small>บันทึกอัตโนมัติในชุดนี้</small><button class="scratch-clear" id="clear-scratch" type="button">ล้าง</button></div></div></details>`:""}
   <div class="question-nav-head"><h2>ข้อสอบชุดนี้</h2><p id="answered-count">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</p></div>
   <div class="question-grid" id="question-grid"></div>
@@ -324,7 +350,11 @@ function show(){
   document.querySelectorAll(".opt:not(:disabled)").forEach(b=>b.onclick=()=>pick(b,id));
   document.getElementById("finish-quiz").onclick=finishQuiz;
   document.getElementById("home-quiz").onclick=()=>{home();document.querySelector(".hero h1").focus()};
-  if(answered)document.getElementById("reopen-feedback").onclick=()=>openFeedback(Boolean(res[pos]),id,pos===ids.length-1);
+  if(answered){
+    const last=pos===ids.length-1;
+    document.getElementById("reopen-feedback").onclick=()=>openFeedback(Boolean(res[pos]),id,last);
+    document.getElementById("continue-feedback").onclick=()=>last?finishQuiz():setPosition(pos+1);
+  }
   updateQuestionNav();
 }
 function updateQuestionNav(){
@@ -433,7 +463,7 @@ function openFeedback(right,id,last){
     ?`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 10 4 4 8-9"/></svg>`
     :`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 5 10 10m0-10L5 15"/></svg>`;
   document.getElementById("feedback-status").textContent=right?"ตอบถูก":"ยังไม่ถูก";
-  document.getElementById("feedback-title").textContent=byId.get(id)[5];
+  document.getElementById("feedback-title").innerHTML=renderRich(byId.get(id)[5]);
   const visual=document.getElementById("feedback-visual");
   feedbackDialog.classList.toggle("has-visual",id==="math-001");
   if(id==="math-001"){
@@ -503,9 +533,7 @@ function pick(b,id){
   if(!right)b.classList.add("no");
   persistSession();
   const last=pos===ids.length-1;
-  document.getElementById("f").innerHTML=`<div class="answer-summary"><span>${right?"ตอบถูก":"คำตอบยังไม่ถูก"}</span>
-  <button class="btn" id="reopen-feedback" type="button">เปิดคำอธิบาย</button>
-  <button class="btn primary next" id="continue-feedback" type="button">${last?"ดูผลคะแนน":"ข้อต่อไป"}</button></div>`;
+  document.getElementById("f").innerHTML=renderAnswerBox(right,last);
   document.getElementById("reopen-feedback").onclick=()=>openFeedback(right,id,last);
   document.getElementById("continue-feedback").onclick=()=>{last?finishQuiz():setPosition(pos+1)};
   openFeedback(right,id,last);
@@ -526,7 +554,7 @@ function done(){
   <section class="score-card" aria-label="คะแนนรอบนี้"><p class="section-note">คะแนนรอบนี้</p><div class="score">${score}<span class="score-total"> / ${ids.length}</span></div>
   <p class="result-msg" role="status">${bad.length?`ตอบถูก ${score} จาก ${ids.length} ข้อ`:"ตอบถูกครบทุกข้อ"}</p>
   <p class="result-msg">${Math.round(score/ids.length*100)}% จากชุดฝึก${S.cur==="all"?" · รวมข้อที่มีในคลัง ไม่ได้สุ่มตามสัดส่วนสอบจริง":""}</p></section>
-  ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id);return `<article class="miss"><b>${question[0]}</b><span>คำตอบ: ${question[1]}</span><small>${question[5]}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
+  ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id);return `<article class="miss"><b>${renderRich(question[0])}</b><span>คำตอบ: ${question[1]}</span><small>${renderRich(question[5])}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
   <div class="result-actions">${bad.length?`<button class="btn primary" data-m="miss">ทบทวน ${bad.length} ข้อที่พลาด</button>`:""}
   <button class="btn" data-m="${S.cur==="miss"?"all":S.cur}">ทำชุดนี้ใหม่</button>
   <button class="btn" id="h">กลับหน้าแรก</button></div>`;
