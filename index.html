@@ -58,6 +58,7 @@
 <script src="questions/admin.js"></script>
 <script src="questions/ethics.js"></script>
 <script src="progress.js"></script>
+<script src="scratchpad.js"></script>
 <script>
 const BANK=window.QUIZ_QUESTIONS;
 const {buildExport,parseImport,mergeProgress,replaceProgress}=window.KPQ_PROGRESS;
@@ -95,7 +96,7 @@ for(const key of ["miss","saved"]){
   S[key]=clean;
 }
 if(needsSave)save();
-let ids,pos,res,chosen,locked,scratch={};
+let ids,pos,res,chosen,locked,scratch={},drawings={};
 
 const sessionModes=new Set(["all","miss","saved",...categoryByMode.keys()]);
 function cleanSession(raw){
@@ -112,7 +113,8 @@ function cleanSession(raw){
   if(raw.scratch&&typeof raw.scratch==="object"&&!Array.isArray(raw.scratch)){
     for(const [id,note] of Object.entries(raw.scratch))if(keptIds.has(id)&&typeof note==="string"&&note.length<=4000)notes[id]=note;
   }
-  return {mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos),scratch:notes};
+  const drawn=window.KPQ_SCRATCH.cleanDrawings(raw.drawings,keptIds);
+  return {mode,ids:kept.map(item=>item.id),res:kept.map(item=>item.res),chosen:kept.map(item=>item.chosen),pos:Math.min(kept.length-1,nextPos),scratch:notes,drawings:drawn};
 }
 if(Object.prototype.hasOwnProperty.call(S,"session")){
   const clean=cleanSession(S.session);
@@ -121,13 +123,13 @@ if(Object.prototype.hasOwnProperty.call(S,"session")){
 }
 function persistSession(){
   if(!ids?.length)return;
-  S.session={mode:S.cur,ids:[...ids],pos,res:[...res],chosen:[...chosen],scratch:{...scratch}};
+  S.session={mode:S.cur,ids:[...ids],pos,res:[...res],chosen:[...chosen],scratch:{...scratch},drawings:{...drawings}};
   save();
 }
 function resumeSession(){
   const session=S.session;
   if(!session)return;
-  ids=[...session.ids];pos=session.pos;res=[...session.res];chosen=[...session.chosen];scratch={...(session.scratch||{})};
+  ids=[...session.ids];pos=session.pos;res=[...session.res];chosen=[...session.chosen];scratch={...(session.scratch||{})};drawings={...(session.drawings||{})};
   S.cur=session.mode;S.full=session.mode==="all";show();
 }
 function setPosition(next){pos=next;persistSession();show()}
@@ -277,7 +279,7 @@ function start(m){
   const mode=category?.key||m;
   const set=mode==="all"?D.map(question=>question[6]):category?.questions.map(question=>question[6])||(mode==="miss"?S.miss:mode==="saved"?S.saved:null);
   if(!set?.length)return;
-  ids=sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);scratch={};S.full=mode==="all";S.cur=mode;persistSession();show();
+  ids=sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);scratch={};drawings={};S.full=mode==="all";S.cur=mode;persistSession();show();
 }
 function show(){
   const id=ids[pos],d=byId.get(id),opts=sh([0,1,2,3]),marked=(S.saved||[]).includes(id),answered=res[pos]!==null;
@@ -305,6 +307,8 @@ function show(){
     scratchInput.oninput=()=>{scratch[id]=scratchInput.value;persistSession()};
     document.getElementById("clear-scratch").onclick=()=>{delete scratch[id];scratchInput.value="";persistSession();scratchInput.focus()};
   }
+  const scratchRoot=document.querySelector(".scratch-content");
+  if(scratchRoot)window.KPQ_SCRATCH.attach(scratchRoot,{id,strokes:drawings[id]||[],onChange:next=>{if(next.length)drawings[id]=next;else delete drawings[id];persistSession()}});
   const bookmark=document.getElementById("toggle-bookmark");
   bookmark.onclick=()=>{
     const saved=new Set(S.saved||[]);
@@ -509,7 +513,7 @@ function pick(b,id){
 function done(){
   $.classList.remove("quiz-mode");
   delete S.session;
-  scratch={};
+  scratch={};drawings={};
   const score=res.filter(Boolean).length,bad=ids.filter((_,k)=>!res[k]);
   if(S.cur==="miss"){S.miss=(S.miss||[]).filter(id=>bad.includes(id))}
   else if(S.cur==="all"){
