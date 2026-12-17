@@ -1,4 +1,3 @@
-/* Design guidance adapted from Unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop */
 :root{
   color-scheme:light;
   --ink:#1f1b16;
@@ -358,7 +357,44 @@ main.home-mode{max-width:1120px}
 .eng-miss{display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);align-items:center;gap:8px 12px}
 .eng-miss .eng-pill{width:100%;font-size:14px}
 .eng-miss-why{color:var(--secondary);font-size:14px;line-height:1.45}
-
 .miss small .eng-explain{gap:10px;margin-top:8px}
 .miss small .eng-box{padding:8px 10px}
 .miss small .eng-pill{min-height:30px;padding:4px 10px;font-size:13px}
+
+/* Reading / Data Passage Card */
+.passage-card{margin-bottom:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.passage-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:14px 20px;color:var(--secondary);font-size:14px;font-weight:500;cursor:pointer;list-style:none}
+.passage-summary::-webkit-details-marker{display:none}
+.passage-summary::after{content:"พับเก็บ";padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--muted);font-size:12px}
+.passage-card:not([open]) .passage-summary::after{content:"เปิดอ่านบทความ";color:var(--accent);border-color:var(--accent)}
+.passage-body{padding:0 20px 20px;border-top:1px solid var(--line)}
+.passage-title{margin:14px 0 10px;color:var(--ink);font-size:17px;font-weight:600;line-height:1.4}
+.passage-text{color:var(--ink);font-size:16px;line-height:1.8}
+.miss-passage{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.miss-passage summary{padding:8px 12px;color:var(--accent);font-size:13px;font-weight:500;cursor:pointer}
+.miss-passage-body{padding:10px 12px;border-top:1px solid var(--line);color:var(--ink);font-size:14px;line-height:1.7}
+
+@media(min-width:1160px){
+  main.quiz-mode.has-passage{max-width:1280px}
+  .quiz-main.has-passage{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start;gap:20px}
+  .quiz-main.has-passage .quiz-top{grid-column:1/-1;margin-bottom:4px}
+  .quiz-main.has-passage .passage-card{position:sticky;top:16px;max-height:calc(100dvh - 32px);margin-bottom:0;overflow-y:auto}
+}
+/* Structured law explanation (matches Unslop tokens) */
+.law-table{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.law-row{display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:6px 12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:14px;line-height:1.45}
+.law-row b{color:var(--ink);font-weight:600}
+.law-row span{color:var(--secondary);font-weight:400}
+.law-row.is-hit{border-color:var(--good);background:var(--good-soft)}
+.law-row.is-hit b,.law-row.is-hit span{color:var(--good)}
+.law-note{padding:8px 12px;border-inline-start:3px solid var(--accent);border-radius:6px;background:var(--accent-soft);color:var(--ink);font-size:14px;line-height:1.5}
+.law-note b{display:inline;margin:0;color:var(--accent);font-weight:600}
+
+/* Compact overrides inside end-of-quiz review list (.miss) */
+.miss small .law-table{padding:8px}
+.miss small .law-row{padding:5px 8px;font-size:13px}
+.miss small .law-row b{margin:0}
+.miss small .law-note{padding:6px 10px;font-size:13px}
+@media(max-width:480px){
+  .law-row{grid-template-columns:1fr;gap:2px}
+}

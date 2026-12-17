@@ -74,6 +74,7 @@ D.forEach(question=>{
 });
 const T=id=>QUIZ_CATEGORIES.find(category=>id.startsWith(category.prefix))?.name||"";
 const $=document.getElementById("app");
+window.QUIZ_PASSAGES??={};
 function renderRich(str){
   const text=String(str??"");
   if(/^<div\s+class=['"]eng-explain['"]/i.test(text.trimStart()))return text;
@@ -91,7 +92,23 @@ function renderRich(str){
   }
   return blocks.join("<br>");
 }
+function getPassage(pid){
+  const raw=pid?window.QUIZ_PASSAGES[pid]:null;
+  if(!raw)return null;
+  return typeof raw==="string"?{label:"บทความประกอบ",title:"",body:raw}:raw;
+}
 const sh=a=>{a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
+function shuffleWithPassages(questionIds){
+  const blocks=[],groups=new Map();
+  for(const id of questionIds){
+    const pid=byId.get(id)?.[7];
+    if(pid){
+      if(!groups.has(pid)){const arr=[];groups.set(pid,arr);blocks.push(arr)}
+      groups.get(pid).push(id);
+    }else blocks.push([id]);
+  }
+  return sh(blocks).flat();
+}
 let S={};try{S=JSON.parse(localStorage.getItem("kpq")||"{}")}catch(e){}
 if(typeof S.best==="number")S.best={score:S.best,total:30};
 const save=()=>{try{localStorage.setItem("kpq",JSON.stringify(S))}catch(e){}};
@@ -152,7 +169,7 @@ function resumeSession(){
 function setPosition(next){pos=next;persistSession();show()}
 
 function home(){
-  $.classList.remove("quiz-mode");
+  $.classList.remove("quiz-mode","has-passage");
   $.classList.add("home-mode");
   const m=(S.miss||[]).length;
   const savedCount=(S.saved||[]).length;
@@ -296,7 +313,7 @@ function start(m){
   const mode=category?.key||m;
   const set=mode==="all"?D.map(question=>question[6]):category?.questions.map(question=>question[6])||(mode==="miss"?S.miss:mode==="saved"?S.saved:null);
   if(!set?.length)return;
-  ids=sh(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);scratch={};drawings={};S.full=mode==="all";S.cur=mode;persistSession();show();
+  ids=shuffleWithPassages(set);pos=0;res=Array(ids.length).fill(null);chosen=Array(ids.length).fill(null);scratch={};drawings={};S.full=mode==="all";S.cur=mode;persistSession();show();
 }
 function renderAnswerBox(right,last){
   const icon=right
@@ -310,17 +327,21 @@ function renderAnswerBox(right,last){
 }
 function show(){
   const id=ids[pos],d=byId.get(id),opts=sh([0,1,2,3]),marked=(S.saved||[]).includes(id),answered=res[pos]!==null;
+  const passage=getPassage(d[7]);
   const mathPrefix=categoryByMode.get("math")?.prefix;
   const hasScratch=Boolean(mathPrefix&&id.startsWith(mathPrefix));
   locked=answered;
   $.classList.remove("home-mode");
   $.classList.add("quiz-mode");
+  $.classList.toggle("has-passage",Boolean(passage));
   const answeredCount=res.filter(value=>value!==null).length;
-  $.innerHTML=`<div class="quiz-layout"><div class="quiz-main">
+  const passageHtml=passage?`<details class="passage-card" open><summary class="passage-summary"><span>${renderRich(passage.label||"บทความประกอบ")}</span></summary><div class="passage-body">${passage.title?`<h2 class="passage-title">${renderRich(passage.title)}</h2>`:""}<div class="passage-text">${renderRich(passage.body)}</div></div></details>`:"";
+  $.innerHTML=`<div class="quiz-layout"><div class="quiz-main${passage?" has-passage":""}">
   <section class="quiz-top" aria-label="ความคืบหน้าการทำแบบฝึก"><div class="meta"><span>ข้อ ${pos+1} จาก ${ids.length}</span><span>${T(id)}</span></div><progress class="progress" max="${ids.length}" value="${answeredCount}" aria-label="ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ"><span class="sr-only">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</span></progress></section>
+  ${passageHtml}
   <section class="question-card" aria-labelledby="question"><div class="question-tools"><button class="bookmark-button" id="toggle-bookmark" type="button" aria-label="${marked?"เอาธงออก":"ปักธงข้อนี้"}" title="${marked?"เอาธงออก":"ปักธงข้อนี้"}" aria-pressed="${marked}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="flag-pole" d="M5 21V4"/><path class="flag-cloth" d="M5 4h14l-3 4 3 4H5z"/></svg></button></div><h1 class="q" id="question" tabindex="-1">${renderRich(d[0])}</h1>
   <div id="o" role="group" aria-label="ตัวเลือกคำตอบ">${opts.map(k=>`<button class="opt${answered&&k===0?" ok":""}${answered&&k===chosen[pos]&&k!==0?" no":""}" data-k="${k}"${answered?" disabled":""}>${d[1+k]}</button>`).join("")}</div>
-<div id="f">${answered?renderAnswerBox(Boolean(res[pos]),pos===ids.length-1):""}</div></div><aside class="question-nav" aria-label="แผงเลือกข้อ">
+  <div id="f">${answered?renderAnswerBox(Boolean(res[pos]),pos===ids.length-1):""}</div></section></div><aside class="question-nav" aria-label="แผงเลือกข้อ">
   ${hasScratch?`<details class="scratch-pad scratch-sidebar" open><summary>พื้นที่ทด</summary><div class="scratch-content"><label for="scratch-input">จดวิธีคิดไว้ตรงนี้</label><textarea id="scratch-input" rows="5" maxlength="4000" placeholder="เช่น 4 − 3 = 1"></textarea><div class="scratch-meta"><small>บันทึกอัตโนมัติในชุดนี้</small><button class="scratch-clear" id="clear-scratch" type="button">ล้าง</button></div></div></details>`:""}
   <div class="question-nav-head"><h2>ข้อสอบชุดนี้</h2><p id="answered-count">ตอบแล้ว ${answeredCount} จาก ${ids.length} ข้อ</p></div>
   <div class="question-grid" id="question-grid"></div>
@@ -539,7 +560,7 @@ function pick(b,id){
   openFeedback(right,id,last);
 }
 function done(){
-  $.classList.remove("quiz-mode");
+  $.classList.remove("quiz-mode","has-passage");
   delete S.session;
   scratch={};drawings={};
   const score=res.filter(Boolean).length,bad=ids.filter((_,k)=>!res[k]);
@@ -554,7 +575,7 @@ function done(){
   <section class="score-card" aria-label="คะแนนรอบนี้"><p class="section-note">คะแนนรอบนี้</p><div class="score">${score}<span class="score-total"> / ${ids.length}</span></div>
   <p class="result-msg" role="status">${bad.length?`ตอบถูก ${score} จาก ${ids.length} ข้อ`:"ตอบถูกครบทุกข้อ"}</p>
   <p class="result-msg">${Math.round(score/ids.length*100)}% จากชุดฝึก${S.cur==="all"?" · รวมข้อที่มีในคลัง ไม่ได้สุ่มตามสัดส่วนสอบจริง":""}</p></section>
-  ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id);return `<article class="miss"><b>${renderRich(question[0])}</b><span>คำตอบ: ${question[1]}</span><small>${renderRich(question[5])}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
+  ${bad.length?`<section aria-labelledby="review-title"><div class="section-head review-head"><h2 id="review-title">ข้อที่ควรทบทวน</h2><p class="section-note">คำตอบที่ถูกและคำอธิบาย</p></div><div class="miss-list">${bad.map(id=>{const question=byId.get(id),p=getPassage(question[7]);return `<article class="miss"><b>${renderRich(question[0])}</b><span>คำตอบ: ${question[1]}</span>${p?`<details class="miss-passage"><summary>ดูบทความประกอบ${p.title?`: ${renderRich(p.title)}`:""}</summary><div class="miss-passage-body">${renderRich(p.body)}</div></details>`:""}<small>${renderRich(question[5])}</small></article>`}).join("")}</div></section>`:`<div class="all-correct"><strong>ถูกต้องทุกข้อ</strong><p class="best">ไม่มีข้อที่ต้องทบทวนในชุดนี้</p></div>`}
   <div class="result-actions">${bad.length?`<button class="btn primary" data-m="miss">ทบทวน ${bad.length} ข้อที่พลาด</button>`:""}
   <button class="btn" data-m="${S.cur==="miss"?"all":S.cur}">ทำชุดนี้ใหม่</button>
   <button class="btn" id="h">กลับหน้าแรก</button></div>`;
