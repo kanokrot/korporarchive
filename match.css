@@ -1,0 +1,205 @@
+/* มินิเกมจับคู่แบบ 2 ฝั่งโยงเส้น (โหลดต่อจาก style.css) */
+:root {
+  --wire-1: #2f6784;
+  --wire-2: #2d6848;
+  --wire-3: #8a5a2b;
+  --wire-4: #7b4b72;
+  --wire-5: #2c7a7b;
+  --wire-6: #9a4a3a;
+  --wire-7: #535c91;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wire-1: #8fb9cc;
+    --wire-2: #9fc4a2;
+    --wire-3: #dfb478;
+    --wire-4: #d4a4cb;
+    --wire-5: #82c8c8;
+    --wire-6: #e6a090;
+    --wire-7: #a8b0e3;
+  }
+}
+
+main.match-mode { max-width: 980px; }
+
+/* หน้าเลือกชุด */
+.match-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 8px 0 24px; }
+.match-head h1 { font-size: clamp(28px, 4vw, 34px); line-height: 1.25; }
+.match-back-btn { width: auto; min-height: 44px; flex: 0 0 auto; padding: 10px 18px; justify-content: center; }
+.match-stats { margin-bottom: 24px; }
+.match-link-toggle { margin-top: 6px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 13px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.match-link-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.match-deck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.match-deck-card { min-height: 92px; align-items: center; }
+.match-deck-card strong { font-size: 16px; font-weight: 600; color: var(--ink); }
+.match-deck-meta { color: var(--accent); opacity: 1; font-weight: 500; }
+
+/* แถบบนขณะเล่น */
+.match-top { border-inline-start-color: var(--exam-civil); }
+.match-counters { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; font-variant-numeric: tabular-nums; }
+.match-counters [hidden] { display: none; }
+.match-pill { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--secondary); font-size: 13px; font-weight: 500; }
+.match-pill.is-bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+
+/* การ์ดกระดานและแถบสถานะ */
+.match-board-card { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.match-board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+h1.match-play-title { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.35; }
+.match-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.match-tool-btn { min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); font-size: 14px; font-weight: 500; }
+.match-tool-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.match-tool-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.match-status { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--line); border-inline-start: 4px solid var(--accent); border-radius: 10px; background: var(--raised); color: var(--ink); font-size: 14px; line-height: 1.55; }
+.match-status.is-good { border-color: var(--good); border-inline-start-color: var(--good); background: var(--good-soft); color: var(--good); font-weight: 500; }
+.match-status.is-bad { border-color: var(--bad); border-inline-start-color: var(--bad); background: var(--bad-soft); color: var(--bad); font-weight: 500; }
+
+/* เวที 2 ฝั่ง + ชั้นเส้นโยง SVG ตรงกลาง */
+.match-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(44px, 10vw, 112px);
+  align-items: start;
+}
+.match-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+.match-wire { fill: none; stroke-width: 3; stroke-linecap: round; transition: opacity 150ms ease, stroke-width 150ms ease; }
+.match-wire.is-preview { stroke: var(--accent); stroke-dasharray: 6 6; opacity: .9; }
+.match-wire.is-error { stroke: var(--bad); stroke-dasharray: 5 5; stroke-width: 3.5; }
+.match-wire-pin { stroke: var(--surface); stroke-width: 2; }
+.match-stage[data-focus] .match-wire.is-matched { opacity: .2; }
+.match-stage[data-focus] .match-wire.is-focused { opacity: 1; stroke-width: 4.5; }
+
+/* คอลัมน์ซ้าย–ขวา (ไม่ตั้ง z-index เพื่อให้จุดต่ออยู่เหนือเส้น SVG ได้) */
+.match-col { display: grid; gap: 10px; min-width: 0; }
+.match-col-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 4px; color: var(--secondary); font-size: 13px; font-weight: 600; }
+.match-col.is-target-col .match-col-head { color: var(--accent); }
+.match-step-num { display: inline-grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 999px; background: var(--raised); color: var(--ink); font-size: 12px; }
+.match-col.is-target-col .match-step-num { background: var(--accent); color: var(--accent-ink); }
+.match-col-list { display: grid; gap: 10px; }
+
+/* การ์ดคำและจุดต่อสาย */
+.match-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 62px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+  user-select: none;
+}
+.match-tile.match-left { padding-inline-end: 22px; }
+.match-tile.match-right { padding-inline-start: 22px; }
+.match-tile-text { flex: 1 1 auto; min-width: 0; }
+
+.match-dot {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  background: var(--surface);
+  color: transparent;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  transform: translateY(-50%);
+  touch-action: none;
+}
+.match-left .match-dot { right: -10px; }
+.match-right .match-dot { left: -10px; }
+
+/* สถานะการ์ด */
+.match-tile:hover:not(.is-matched):not(.is-selected),
+.match-col.is-target-col .match-tile:not(.is-matched):not(.is-selected) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.match-tile:hover:not(.is-matched) .match-dot,
+.match-col.is-target-col .match-tile:not(.is-matched) .match-dot {
+  border-color: var(--accent);
+}
+.match-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.match-tile.is-selected,
+.match-tile.is-drop-target {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.match-tile.is-selected .match-dot,
+.match-tile.is-drop-target .match-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.match-tile.is-matched {
+  border-color: var(--pair-color, var(--good));
+  background: var(--surface);
+  background: color-mix(in srgb, var(--pair-color, var(--good)) 14%, var(--surface));
+  color: var(--ink);
+  cursor: pointer;
+}
+.match-tile.is-matched .match-dot {
+  border-color: var(--surface);
+  background: var(--pair-color, var(--good));
+  color: var(--accent-ink);
+}
+.match-stage[data-focus] .match-tile.is-matched { opacity: .45; }
+.match-stage[data-focus] .match-tile.is-focused { opacity: 1; box-shadow: 0 0 0 2px var(--pair-color, var(--accent)); }
+
+.match-tile.is-error { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.match-tile.is-error .match-dot { border-color: var(--bad); background: var(--bad); }
+
+.match-footer-actions { display: flex; margin-top: 16px; }
+.match-footer-actions .btn { width: auto; min-height: 46px; padding: 10px 20px; justify-content: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .match-tile { transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease, box-shadow 140ms ease; }
+  .match-tile.is-error { animation: match-shake 240ms ease; }
+  @keyframes match-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+}
+
+@media (max-width: 640px) {
+  .match-deck-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  main.match-mode { padding-inline: 10px; }
+  .match-head { flex-direction: column; gap: 12px; }
+  .match-board-card { padding: 14px 12px; }
+  .match-stage { column-gap: 34px; }
+  .match-tile { min-height: 56px; padding: 9px 10px; font-size: 13px; line-height: 1.38; }
+  .match-tile.match-left { padding-inline-end: 15px; }
+  .match-tile.match-right { padding-inline-start: 15px; }
+  .match-dot { width: 17px; height: 17px; font-size: 9.5px; }
+  .match-left .match-dot { right: -8.5px; }
+  .match-right .match-dot { left: -8.5px; }
+  .match-footer-actions .btn { width: 100%; }
+}

@@ -54,12 +54,13 @@
     const style = document.createElement("style");
     style.id = "kpq-scratch-style";
     style.textContent = `
-.kpq-scratch-tabs,.kpq-draw-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-.kpq-scratch-tab,.kpq-scratch-tool{font:inherit;font-size:14px;min-height:36px;padding:6px 12px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:999px;cursor:pointer}
-.kpq-scratch-tab[aria-pressed="true"],.kpq-scratch-tool[aria-pressed="true"]{background:color-mix(in srgb,currentColor 14%,transparent);font-weight:600}
+.kpq-scratch-tabs,.kpq-draw-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.kpq-scratch-tab,.kpq-scratch-tool{font:inherit;font-size:14px;min-height:44px;padding:8px 12px;color:var(--secondary);background:var(--surface);border:1px solid var(--line);border-radius:8px;cursor:pointer;touch-action:manipulation}
+.kpq-scratch-tab[aria-pressed="true"],.kpq-scratch-tool[aria-pressed="true"]{background:var(--raised);color:var(--ink);font-weight:500}
+.kpq-scratch-tab:focus-visible,.kpq-scratch-tool:focus-visible,.kpq-draw-canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .kpq-scratch-tool:disabled{opacity:.4;cursor:default}
 .kpq-draw-canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,color-mix(in srgb,currentColor 12%,transparent) 27px,color-mix(in srgb,currentColor 12%,transparent) 28px)}
-.kpq-draw-hint{margin:6px 0 0;font-size:13px;opacity:.7}
+.kpq-draw-hint{margin:8px 0 0;color:var(--secondary);font-size:13px;line-height:20px}
 `;
     document.head.appendChild(style);
   }
@@ -81,6 +82,7 @@
     let strokes = cleanStrokes(opts?.strokes);
     let tool = "p";
     let current = null;
+    let keyboardPoint = [500, 300];
     let ink = "#000";
 
     // move existing text pad (textarea etc.) into its own pane
@@ -107,10 +109,13 @@
     const canvas = document.createElement("canvas");
     canvas.className = "kpq-draw-canvas";
     canvas.setAttribute("aria-label", "พื้นที่เขียนทด วาดด้วยนิ้วหรือปากกา");
+    canvas.tabIndex = 0;
     const ctx = canvas.getContext("2d");
     const hint = document.createElement("p");
     hint.className = "kpq-draw-hint";
-    hint.textContent = "เขียนด้วยนิ้วหรือปากกา บันทึกอัตโนมัติในชุดนี้";
+    hint.id = "kpq-draw-hint";
+    hint.textContent = "ใช้นิ้วหรือปากกาวาด หรือโฟกัสพื้นที่แล้วใช้ปุ่มลูกศรเขียน กด Esc เพื่อจบเส้น ระบบบันทึกให้อัตโนมัติ";
+    canvas.setAttribute("aria-describedby", hint.id);
 
     drawPane.append(tools, canvas, hint);
     root.append(tabs, textPane, drawPane);
@@ -161,6 +166,18 @@
       ink = getComputedStyle(canvas).color || "#000";
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       strokes.forEach(paintStroke);
+      if (document.activeElement === canvas) {
+        const x = keyboardPoint[0] / W * canvas.width;
+        const y = keyboardPoint[1] / H * canvas.height;
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = Math.max(2, window.devicePixelRatio || 1);
+        ctx.beginPath();
+        ctx.arc(x, y, 6 * (window.devicePixelRatio || 1), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     function resize() {
@@ -197,6 +214,7 @@
 
     canvas.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      endStroke();
       if (strokes.length >= MAX_STROKES || used() + 4 > MAX_PER_QUESTION) {
         hint.textContent = "พื้นที่ทดข้อนี้เต็มแล้ว กดย้อนกลับหรือล้างก่อน";
         return;
@@ -232,6 +250,34 @@
     }
     canvas.addEventListener("pointerup", endStroke);
     canvas.addEventListener("pointercancel", endStroke);
+    canvas.addEventListener("blur", () => { endStroke(); redraw(); });
+    canvas.addEventListener("focus", redraw);
+    canvas.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        endStroke();
+        return;
+      }
+      const directions = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+      const direction = directions[e.key];
+      if (!direction) return;
+      e.preventDefault();
+      if (strokes.length >= MAX_STROKES || used() + (current?.p.length || 2) + 2 > MAX_PER_QUESTION) {
+        hint.textContent = "พื้นที่ทดเต็มแล้ว กดย้อนกลับหรือล้างก่อน";
+        endStroke();
+        return;
+      }
+      if (!current) current = { t: tool, p: [...keyboardPoint] };
+      const step = e.shiftKey ? 40 : 12;
+      const [x, y] = keyboardPoint;
+      const nx = clamp(x + direction[0] * step, 0, W);
+      const ny = clamp(y + direction[1] * step, 0, H);
+      if (nx === x && ny === y) return;
+      current.p.push(nx, ny);
+      paintSegment(current.t, x, y, nx, ny);
+      keyboardPoint = [nx, ny];
+      redraw();
+    });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     penBtn.onclick = () => { tool = "p"; refreshButtons(); };
